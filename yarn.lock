@@ -5,26 +5,27 @@ __metadata:
   version: 8
   cacheKey: 10c0
 
-"@actual-app/api@npm:^26.11.0":
-  version: 26.11.0
-  resolution: "@actual-app/api@npm:26.11.0"
+"@actual-app/api@npm:^26.12.0":
+  version: 26.12.0
+  resolution: "@actual-app/api@npm:26.12.0"
   dependencies:
-    "@actual-app/core": "npm:26.11.0"
+    "@actual-app/core": "npm:26.12.0"
     "@actual-app/crdt": "npm:3.1.4"
     better-sqlite3: "npm:^13.0.3"
     compare-versions: "npm:^6.1.1"
     uuid: "npm:^14.0.3"
-  checksum: 10c0/7780ccb08c326a86e94353e9f22ea20f50a004b38c29998a9c16c9aad872aaeb170a68247887c6591503dfe7948fa9a500a274d89afb5c111e4a6ac4972eb319
+  checksum: 10c0/e15522ded1ac084972798bf3c5bef20058e0c024ad5e91ed0efb17e4756909c01176fe5547bacc7b7862a7db4b739f1d009488438adbf1dfa7947ef890b1eeb5
   languageName: node
   linkType: hard
 
-"@actual-app/core@npm:26.11.0":
-  version: 26.11.0
-  resolution: "@actual-app/core@npm:26.11.0"
+"@actual-app/core@npm:26.12.0":
+  version: 26.12.0
+  resolution: "@actual-app/core@npm:26.12.0"
   dependencies:
     "@jlongster/sql.js": "npm:^1.6.7"
     "@rschedule/core": "npm:^1.5.0"
     "@rschedule/standard-date-adapter": "npm:^1.5.0"
+    "@sqlite.org/sqlite-wasm": "npm:3.54.1-build1"
     absurd-sql: "npm:0.0.54"
     better-sqlite3: "npm:^13.0.3"
     csv-parse: "npm:^7.0.3"
@@ -38,7 +39,7 @@ __metadata:
     mitt: "npm:^3.0.1"
     uuid: "npm:^14.0.3"
     xml2js: "npm:^0.6.2"
-  checksum: 10c0/e908fede2fa78c16d2eee4fc005818fd0b5027018d4d5cbfe6bcdfdc098e432f9a26d8d890caab9fb9b59ca77e6095c20de14d508c22d3201bdd20f2419818e4
+  checksum: 10c0/bc5dde1b719962c2058a3fbf6489dec0189014b064d9ee0e67ac370597f9c2d86df815961afeb5755063868201e9af454c9aa899f5eb7e554c760dc14e94559c
   languageName: node
   linkType: hard
 
@@ -2038,6 +2039,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@sqlite.org/sqlite-wasm@npm:3.54.1-build1":
+  version: 3.54.1-build1
+  resolution: "@sqlite.org/sqlite-wasm@npm:3.54.1-build1"
+  checksum: 10c0/c4fa84f8d8b0ea670b2483db20678b8d479a6386467e9546c8bbc2a3e69e5eecfbcfaec7e65c084d3ca689f68992a22d30a1c7fee829a13f3c53283761adfd59
+  languageName: node
+  linkType: hard
+
 "@stablelib/base64@npm:^1.0.0":
   version: 1.0.1
   resolution: "@stablelib/base64@npm:1.0.1"
@@ -3081,7 +3089,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "callsheet@workspace:."
   dependencies:
-    "@actual-app/api": "npm:^26.11.0"
+    "@actual-app/api": "npm:^26.12.0"
     "@anthropic-ai/sdk": "npm:1.14.0"
     "@changesets/cli": "npm:^3.0.3"
     "@eslint/js": "npm:^10.0.1"
