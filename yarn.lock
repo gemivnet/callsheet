@@ -3108,7 +3108,7 @@ __metadata:
     eslint-plugin-prettier: "npm:^5.5.7"
     express: "npm:^5.3.0"
     google-auth-library: "npm:^11.3.4"
-    googleapis: "npm:^190.0.0"
+    googleapis: "npm:^191.0.0"
     husky: "npm:^9.1.7"
     jest: "npm:^30.5.2"
     jest-junit: "npm:^17.0.0"
@@ -4412,13 +4412,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"googleapis@npm:^190.0.0":
-  version: 190.0.0
-  resolution: "googleapis@npm:190.0.0"
+"googleapis@npm:^191.0.0":
+  version: 191.0.0
+  resolution: "googleapis@npm:191.0.0"
   dependencies:
     google-auth-library: "npm:^11.0.0"
     googleapis-common: "npm:^9.0.0"
-  checksum: 10c0/4eb161191847fcf6a1a721a7b92c20d2560513a1d7e4182a08ae5b14556d991620bbfd22f42cd23741f8b738c7f3b6bb960837bac8eb5caa58447779c0aac49b
+  checksum: 10c0/dfc2cd2e0627149e4283a87767f79f1d2e058c24589d3341c5a5a83874acb21aa64b1e67e26b2b9e1f80ebfbe0520730d4824b3b8238f65c86f1f7a8438b9ccd
   languageName: node
   linkType: hard
 
