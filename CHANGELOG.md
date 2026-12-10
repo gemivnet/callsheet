@@ -1,5 +1,11 @@
 # callsheet
 
+## 1.11.2
+
+### Patch Changes
+
+- Update the Actual Budget API client to 26.12.0 to match the server version.
+
 ## 1.11.1
 
 ### Patch Changes
