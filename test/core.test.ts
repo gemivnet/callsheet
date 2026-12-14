@@ -1,6 +1,10 @@
 import { jest } from '@jest/globals';
 import type { CallsheetConfig, ConnectorResult, Brief } from '../src/types.js';
 
+// What a stubbed async function (fetch, a pipeline run) is typed as, so its
+// mockResolvedValue/mockRejectedValue accept a value instead of `never`.
+type AsyncFn = (...args: unknown[]) => Promise<unknown>;
+
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
 const mockReadFileSync = jest.fn<(...args: unknown[]) => string>();
@@ -418,12 +422,11 @@ describe('withWeeklyReviewOverrides', () => {
     const realDate = Date;
     const fixedNow = new realDate(2026, 3, 10, 12, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(fixedNow);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -449,12 +452,11 @@ describe('withWeeklyReviewOverrides', () => {
     const realDate = Date;
     const sat = new realDate(2026, 3, 11, 12, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(sat);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -483,12 +485,11 @@ describe('withWeeklyReviewOverrides', () => {
     const realDate = Date;
     const sat = new realDate(2026, 3, 11, 12, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(sat);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -511,12 +512,11 @@ describe('withWeeklyReviewOverrides', () => {
     const realDate = Date;
     const sat = new realDate(2026, 3, 11, 12, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(sat);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -1099,7 +1099,7 @@ describe('notifyFailure', () => {
   });
 
   it('posts a short ASCII line naming a credit failure', async () => {
-    const spy = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+    const spy = jest.fn<AsyncFn>().mockResolvedValue({ ok: true, status: 200 });
     (globalThis as { fetch?: unknown }).fetch = spy;
     const err = Object.assign(
       new Error('Your credit balance is too low to access the Anthropic API.'),
@@ -1125,7 +1125,7 @@ describe('notifyFailure', () => {
   it('never lets the alarm break the run it was watching', async () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     (globalThis as { fetch?: unknown }).fetch = jest
-      .fn()
+      .fn<AsyncFn>()
       .mockRejectedValue(new Error('ECONNREFUSED'));
 
     await expect(
@@ -1142,7 +1142,7 @@ describe('notify', () => {
   });
 
   it('strips non-ASCII and caps the line at one SMS segment', async () => {
-    const spy = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+    const spy = jest.fn<AsyncFn>().mockResolvedValue({ ok: true, status: 200 });
     (globalThis as { fetch?: unknown }).fetch = spy;
 
     await core.notify({ notify_webhook: 'http://relay.invalid/x' }, `CRIT ⚠ ${'x'.repeat(300)}`);
@@ -1157,7 +1157,7 @@ describe('notify', () => {
   it('logs a non-OK webhook response without throwing', async () => {
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     (globalThis as { fetch?: unknown }).fetch = jest
-      .fn()
+      .fn<AsyncFn>()
       .mockResolvedValue({ ok: false, status: 502 });
 
     await core.notify({ notify_webhook: 'http://relay.invalid/x' }, 'WARN test');
@@ -1173,7 +1173,7 @@ describe('pingHeartbeat', () => {
   });
 
   it('GETs the URL', async () => {
-    const spy = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+    const spy = jest.fn<AsyncFn>().mockResolvedValue({ ok: true, status: 200 });
     (globalThis as { fetch?: unknown }).fetch = spy;
 
     await core.pingHeartbeat('https://hc.invalid/abc');
@@ -1184,7 +1184,7 @@ describe('pingHeartbeat', () => {
   it('never throws, whatever the endpoint does', async () => {
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     (globalThis as { fetch?: unknown }).fetch = jest
-      .fn()
+      .fn<AsyncFn>()
       .mockResolvedValueOnce({ ok: false, status: 404 })
       .mockRejectedValueOnce(new Error('ENOTFOUND'))
       .mockRejectedValueOnce('bare string');
@@ -1424,12 +1424,11 @@ describe('generateBrief', () => {
     const realDate = Date;
     const sat = new realDate(2026, 3, 11, 9, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(sat);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -1480,12 +1479,11 @@ describe('generateBrief', () => {
     const realDate = Date;
     const fri = new realDate(2026, 3, 10, 9, 0, 0);
     const SpyDate = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(fri);
           return;
         }
-        // @ts-expect-error spread into Date ctor
         super(...args);
       }
       static now() {
@@ -2086,8 +2084,8 @@ describe('runPipeline', () => {
   describe('delivery reporting', () => {
     const noSleep = () => Promise.resolve();
     let fetchSpy: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
-    let logSpy: ReturnType<typeof jest.spyOn>;
-    let errSpy: ReturnType<typeof jest.spyOn>;
+    let logSpy: jest.SpiedFunction<typeof console.log>;
+    let errSpy: jest.SpiedFunction<typeof console.error>;
 
     beforeEach(() => {
       fetchSpy = jest
@@ -2809,7 +2807,7 @@ describe('runPipeline', () => {
     it('plans the day, carries the plan out in Todoist and prints it', async () => {
       queueReplies();
       process.env.TODOIST_TOKEN_COACH = 'tok';
-      const fetchSpy = jest.fn().mockResolvedValue({
+      const fetchSpy = jest.fn<AsyncFn>().mockResolvedValue({
         ok: true,
         status: 200,
         text: () => Promise.resolve('{"id":"new-1"}'),
@@ -2878,7 +2876,7 @@ describe('runPipeline', () => {
       queueReplies();
       process.env.TODOIST_TOKEN_COACH = 'tok';
       (globalThis as { fetch?: unknown }).fetch = jest
-        .fn()
+        .fn<AsyncFn>()
         .mockResolvedValue({ ok: false, status: 401, text: () => Promise.resolve('') });
       const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 

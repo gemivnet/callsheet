@@ -12,7 +12,9 @@ const mockDownloadBudget = jest.fn<() => Promise<void>>().mockResolvedValue(unde
 const mockGetAccounts = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
 const mockGetCategories = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
 const mockGetPayees = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
-const mockGetTransactions = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
+const mockGetTransactions = jest
+  .fn<(accountId: string, start: string, end: string) => Promise<unknown[]>>()
+  .mockResolvedValue([]);
 const mockGetBudgetMonth = jest
   .fn<() => Promise<unknown>>()
   .mockResolvedValue({ categoryGroups: [] });

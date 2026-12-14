@@ -3,6 +3,10 @@ import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// What a stubbed async function (fetch, a pipeline run) is typed as, so its
+// mockResolvedValue/mockRejectedValue accept a value instead of `never`.
+type AsyncFn = (...args: unknown[]) => Promise<unknown>;
+
 const mockLogUsage = jest.fn();
 jest.unstable_mockModule('../src/usage.js', () => ({ logUsage: mockLogUsage }));
 
@@ -283,7 +287,7 @@ describe('closeTodoistTasks', () => {
   });
 
   it("closes through the person's token and reports what closed", async () => {
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    const fetchMock = jest.fn<AsyncFn>().mockResolvedValue({ ok: true, status: 204 });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     expect(await ac.closeTodoistTasks([rec], config)).toEqual([rec]);
@@ -295,7 +299,7 @@ describe('closeTodoistTasks', () => {
 
   it('skips a person with no token, and survives API errors', async () => {
     const fetchMock = jest
-      .fn()
+      .fn<AsyncFn>()
       .mockResolvedValueOnce({ ok: false, status: 404 })
       .mockRejectedValueOnce(new Error('ECONNRESET'));
     globalThis.fetch = fetchMock as unknown as typeof fetch;

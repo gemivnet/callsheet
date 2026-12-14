@@ -271,7 +271,7 @@ describe('runGeneration', () => {
     const realDate = global.Date;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     global.Date = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof realDate>) {
+      constructor(...args: [] | ConstructorParameters<typeof realDate>) {
         if (args.length === 0) super('2026-04-25T12:00:00Z');
         else super(...args);
       }
@@ -300,7 +300,7 @@ describe('runGeneration', () => {
 
     const realDate = global.Date;
     global.Date = class extends realDate {
-      constructor(...args: ConstructorParameters<typeof realDate>) {
+      constructor(...args: [] | ConstructorParameters<typeof realDate>) {
         if (args.length === 0) super('2026-05-05T12:00:00Z');
         else super(...args);
       }
@@ -495,8 +495,8 @@ describe('lastOccurrence', () => {
 });
 
 describe('catchUpIfDue', () => {
-  let logSpy: ReturnType<typeof jest.spyOn>;
-  let errSpy: ReturnType<typeof jest.spyOn>;
+  let logSpy: jest.SpiedFunction<typeof console.log>;
+  let errSpy: jest.SpiedFunction<typeof console.error>;
   const task = { match: at4am };
   const morning = new Date(2026, 9, 14, 9, 0);
 
@@ -579,7 +579,7 @@ describe('catchUpIfDue', () => {
 });
 
 describe('startScheduler catch-up wiring', () => {
-  let logSpy: ReturnType<typeof jest.spyOn>;
+  let logSpy: jest.SpiedFunction<typeof console.log>;
 
   beforeEach(() => {
     jest.useFakeTimers({
@@ -676,7 +676,7 @@ describe('startScheduler catch-up wiring', () => {
 });
 
 describe('expectedRunDate', () => {
-  let logSpy: ReturnType<typeof jest.spyOn>;
+  let logSpy: jest.SpiedFunction<typeof console.log>;
 
   beforeEach(() => {
     logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});

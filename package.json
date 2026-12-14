@@ -24,6 +24,7 @@
     "review": "tsx src/cli.ts --review",
     "connectors": "tsx src/cli.ts --list-connectors",
     "lint": "eslint src/",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write 'src/**/*.{ts,tsx}'",
     "format:check": "prettier --check 'src/**/*.{ts,tsx}'",

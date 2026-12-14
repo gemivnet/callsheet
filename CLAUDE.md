@@ -114,6 +114,7 @@ This project must be **thoroughly documented**. When making changes:
 - Tests live in `test/` mirroring the `src/` structure
 - Run tests: `yarn test` (requires 4GB heap due to ts-jest + ESM + googleapis)
 - Jest + ts-jest with ESM mode (`--experimental-vm-modules`)
+- ts-jest does not type-check (isolatedModules); `yarn typecheck` does, for `src/` and `test/`, and CI runs it
 - Mock external APIs (Google, Anthropic, fetch) — never make real API calls in tests
 - Coverage gate: 95% statements / 84% branches / 95% functions / 95% lines, enforced by `jest.config.ts`
 

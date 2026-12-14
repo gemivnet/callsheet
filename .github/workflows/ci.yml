@@ -41,6 +41,11 @@ jobs:
       - name: Build
         run: yarn build
 
+      # ts-jest runs with isolatedModules, so it transpiles the tests without
+      # type-checking them; this is the only place their types are checked.
+      - name: Type-check tests
+        run: yarn typecheck
+
   test:
     name: Test
     runs-on: ubuntu-latest

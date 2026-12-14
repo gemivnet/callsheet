@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import type { Brief } from '../src/types.js';
+import type { FactIssue } from '../src/review.js';
 
 const mockLogUsage = jest.fn();
 jest.unstable_mockModule('../src/usage.js', () => ({ logUsage: mockLogUsage }));
@@ -84,7 +85,7 @@ describe('verifyFactIssues', () => {
   const data = JSON.stringify([
     { source: 'calendar', data: { summary: 'Practice "B"', timeLabel: '4:30 PM' } },
   ]);
-  const issue = (over: Partial<review.FactIssue> = {}): review.FactIssue => ({
+  const issue = (over: Partial<FactIssue> = {}): FactIssue => ({
     brief_quote: '4:00 PM',
     payload_quote: "timeLabel: '4:30 PM'",
     corrected_text: '4:30 PM',
@@ -117,7 +118,7 @@ describe('verifyFactIssues', () => {
       issue({ corrected_text: '  ' }),
       issue({ corrected_text: '4:00 pm' }),
       issue({ corrected_text: 'x'.repeat(200) }),
-      { brief_quote: 5, payload_quote: null, corrected_text: [] } as unknown as review.FactIssue,
+      { brief_quote: 5, payload_quote: null, corrected_text: [] } as unknown as FactIssue,
     ];
     expect(review.verifyFactIssues(rejected, b, data, ['Español:'])).toEqual([]);
   });

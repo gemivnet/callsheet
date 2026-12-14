@@ -27,7 +27,7 @@ const mockGetToken = jest
 jest.unstable_mockModule('googleapis', () => ({
   google: {
     auth: {
-      OAuth2: jest.fn().mockImplementation(() => ({
+      OAuth2: jest.fn(() => ({
         generateAuthUrl: mockGenerateAuthUrl,
         setCredentials: mockSetCredentials,
         getToken: mockGetToken,
@@ -268,7 +268,7 @@ describe('google-auth', () => {
 
     it('should create server, exchange code, and exit', async () => {
       const mockServer = {
-        on: jest.fn().mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
+        on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
           if (event === 'request') {
             const mockReq = { url: '/oauth2callback?code=test-code' };
             const mockRes = {
@@ -280,7 +280,7 @@ describe('google-auth', () => {
           }
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);
@@ -296,7 +296,7 @@ describe('google-auth', () => {
 
     it('should log with account name when provided', async () => {
       const mockServer = {
-        on: jest.fn().mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
+        on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
           if (event === 'request') {
             setTimeout(
               () =>
@@ -309,7 +309,7 @@ describe('google-auth', () => {
           }
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);
@@ -321,7 +321,7 @@ describe('google-auth', () => {
 
     it('should log without account name when not provided', async () => {
       const mockServer = {
-        on: jest.fn().mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
+        on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
           if (event === 'request') {
             setTimeout(
               () =>
@@ -334,7 +334,7 @@ describe('google-auth', () => {
           }
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);
@@ -348,11 +348,11 @@ describe('google-auth', () => {
       jest.useFakeTimers();
 
       const mockServer = {
-        on: jest.fn().mockImplementation(() => {
+        on: jest.fn(() => {
           // Don't call the handler — let it timeout
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);
@@ -372,7 +372,7 @@ describe('google-auth', () => {
       const mockResOk = { writeHead: jest.fn(), end: jest.fn() };
 
       const mockServer = {
-        on: jest.fn().mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
+        on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
           if (event === 'request') {
             setTimeout(() => {
               // First request: no code
@@ -383,7 +383,7 @@ describe('google-auth', () => {
           }
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);
@@ -422,7 +422,7 @@ describe('google-auth', () => {
 
     function setupMockServer() {
       const mockServer = {
-        on: jest.fn().mockImplementation((event: string, handler: (...args: unknown[]) => void) => {
+        on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
           if (event === 'request') {
             setTimeout(
               () =>
@@ -435,7 +435,7 @@ describe('google-auth', () => {
           }
         }),
         listen: jest.fn(),
-        close: jest.fn().mockImplementation((cb: () => void) => cb()),
+        close: jest.fn((cb: () => void) => cb()),
         unref: jest.fn(),
       };
       mockCreateServer.mockReturnValue(mockServer);

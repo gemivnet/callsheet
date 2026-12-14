@@ -2,6 +2,10 @@ import { jest } from '@jest/globals';
 import http from 'node:http';
 import type { Server, IncomingMessage } from 'node:http';
 
+// What a stubbed async function (fetch, a pipeline run) is typed as, so its
+// mockResolvedValue/mockRejectedValue accept a value instead of `never`.
+type AsyncFn = (...args: unknown[]) => Promise<unknown>;
+
 // ── Mock functions ──────────────────────────────────────────────────────────
 
 const mockExistsSync = jest.fn<(p: string) => boolean>().mockReturnValue(false);
@@ -13,7 +17,7 @@ const mockMkdirSync = jest.fn();
 const mockRenameSync = jest.fn();
 
 const mockLoadConfig = jest.fn();
-const mockRunPipeline = jest.fn();
+const mockRunPipeline = jest.fn<AsyncFn>();
 const mockGetRegistry = jest.fn().mockReturnValue(new Map());
 const mockIsGenerating = jest.fn().mockReturnValue(false);
 const mockExpectedRunDate = jest.fn<() => string | null>().mockReturnValue(null);
@@ -28,7 +32,7 @@ const mockGetUsageSummary = jest.fn().mockReturnValue({
   by_model: {},
 });
 const mockBuildAuthUrl = jest.fn();
-const mockExchangeCodeAndSave = jest.fn();
+const mockExchangeCodeAndSave = jest.fn<AsyncFn>();
 const mockResolveCredsFile = jest.fn().mockReturnValue(undefined);
 const mockRandomUUID = jest.fn().mockReturnValue('test-uuid-1234');
 
