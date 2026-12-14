@@ -1,6 +1,7 @@
 import * as SunCalc from 'suncalc';
 import type { Connector, ConnectorConfig, ConnectorResult, Check } from '../types.js';
 import { PASS, FAIL, INFO } from '../test-icons.js';
+import { todayYmd } from '../dates.js';
 
 /**
  * Sun and moon facts for a fixed location, computed locally with suncalc.
@@ -74,7 +75,10 @@ export function computeSunMoon(date: Date, lat: number, lon: number): SunMoonRep
       : undefined;
 
   return {
-    date: date.toISOString().slice(0, 10),
+    // The local date, like the times below. The UTC date is a day ahead in
+    // the evening west of Greenwich, so an evening run labelled today's sun
+    // and moon with tomorrow's date and tomorrow's with the day after.
+    date: todayYmd(undefined, date),
     sunrise: fmtTime(times.sunrise),
     sunset: fmtTime(times.sunset),
     solarNoon: fmtTime(times.solarNoon),

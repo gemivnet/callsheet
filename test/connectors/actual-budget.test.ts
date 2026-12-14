@@ -46,6 +46,7 @@ jest.unstable_mockModule('@actual-app/api', () => ({
 
 const { create, validate } = await import('../../src/connectors/actual-budget.js');
 const { PASS, FAIL } = await import('../../src/test-icons.js');
+const { todayYmd } = await import('../../src/dates.js');
 
 // --- Helpers ---
 const baseConfig = {
@@ -56,11 +57,12 @@ const baseConfig = {
 };
 
 // Compute dates relative to "today" so test transactions always fall inside
-// the current 7-day window regardless of when the suite runs.
+// the current 7-day window regardless of when the suite runs. Local dates, as
+// the connector uses: a UTC date is a day ahead in the evening.
 function daysAgo(n: number): string {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return todayYmd(undefined, d);
 }
 
 function resetMocks() {
@@ -445,6 +447,25 @@ describe('actual-budget connector', () => {
       const alerts = data.budgetAlerts as Record<string, unknown>[];
       expect(alerts.length).toBe(0);
       expect(result.source).toBe('actual_budget');
+    });
+
+    it("asks for the household's month and local-day window, not UTC's", async () => {
+      const originalTz = process.env.TZ;
+      // 8 PM on January 31 in Denver is already February 1 in UTC. The
+      // connector waits on real timers, so the fake clock keeps running.
+      jest.useFakeTimers({ advanceTimers: true });
+      jest.setSystemTime(new Date('2030-02-01T03:00:00Z'));
+      process.env.TZ = 'America/Denver';
+      try {
+        await create(baseConfig).fetch();
+        expect(mockGetBudgetMonth).toHaveBeenCalledWith('2030-01');
+        // 7-day lookback, doubled for the trend window, ending today.
+        expect(mockGetTransactions).toHaveBeenCalledWith('acct1', '2030-01-17', '2030-01-31');
+      } finally {
+        jest.useRealTimers();
+        if (originalTz === undefined) delete process.env.TZ;
+        else process.env.TZ = originalTz;
+      }
     });
 
     it('should resolve payee and category names via lookup maps', async () => {

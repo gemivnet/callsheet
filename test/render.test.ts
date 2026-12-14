@@ -73,6 +73,19 @@ describe('renderPdf', () => {
     expect(mockMkdirSync).toHaveBeenCalledWith('/out', { recursive: true });
   });
 
+  it("prints the household's date in the footer, beside the local time", async () => {
+    // 8:30 PM on the 14th in New York is already the 15th in UTC.
+    process.env.TZ = 'America/New_York';
+    jest.setSystemTime(new Date('2030-01-15T01:30:00Z'));
+    printed.length = 0;
+
+    await renderPdf({ title: 'T', sections: [] }, '/out');
+
+    const text = printed.join(' ');
+    expect(text).toContain('2030-01-14');
+    expect(text).not.toContain('2030-01-15');
+  });
+
   it('lays out every kind of section and item the brief can carry', async () => {
     printed.length = 0;
     await renderPdf(

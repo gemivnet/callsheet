@@ -250,7 +250,8 @@ function Section({ section }: { section: BriefSection }) {
 }
 
 function BriefDoc({ brief, generatedAt }: { brief: Brief; generatedAt: Date }) {
-  const date = generatedAt.toISOString().slice(0, 10);
+  // Local date, to match the local time printed beside it and the filename.
+  const date = todayYmd(undefined, generatedAt);
   const time = generatedAt.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',

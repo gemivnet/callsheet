@@ -1,3 +1,5 @@
+import { jest } from '@jest/globals';
+
 const { create, validate, computeSunMoon, moonPhaseName } = await import(
   '../../src/connectors/sun-moon.js'
 );
@@ -87,6 +89,24 @@ describe('sun-moon connector', () => {
       expect(tomorrow.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(today.date).not.toBe(tomorrow.date);
       expect(typeof result.data.brightMoon).toBe('boolean');
+    });
+
+    it("labels today and tomorrow with the household's dates, not UTC's", async () => {
+      const originalTz = process.env.TZ;
+      // 8:30 PM on the 14th in New York is already the 15th in UTC.
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      jest.setSystemTime(new Date('2030-01-15T01:30:00Z'));
+      process.env.TZ = 'America/New_York';
+      try {
+        const conn = create({ enabled: true, lat: 40.71, lon: -74.01 });
+        const result = await conn.fetch();
+        expect((result.data.today as { date: string }).date).toBe('2030-01-14');
+        expect((result.data.tomorrow as { date: string }).date).toBe('2030-01-15');
+      } finally {
+        jest.useRealTimers();
+        if (originalTz === undefined) delete process.env.TZ;
+        else process.env.TZ = originalTz;
+      }
     });
 
     it('description includes the moon phase name', async () => {

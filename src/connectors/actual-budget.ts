@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import type { Connector, ConnectorConfig, ConnectorResult, Check } from '../types.js';
 import { PASS, FAIL, INFO } from '../test-icons.js';
 import { retry } from '../retry.js';
+import { todayYmd } from '../dates.js';
 
 const DATA_DIR = '/tmp/actual-budget-cache';
 
@@ -131,7 +132,9 @@ export function create(config: ConnectorConfig): Connector {
         trendStartDate.setDate(trendStartDate.getDate() - lookbackDays * 2);
         const previousWindowEnd = new Date(startDate);
 
-        const fmt = (d: Date) => d.toISOString().slice(0, 10);
+        // Local dates: the window is counted in local days above, and the UTC
+        // date runs a day ahead in the evening west of Greenwich.
+        const fmt = (d: Date) => todayYmd(undefined, d);
 
         // Fetch transactions across all accounts (full trend window)
         let latestDate: string | undefined;
@@ -234,7 +237,10 @@ export function create(config: ConnectorConfig): Connector {
           .reduce((s, t) => s + (t.amount as number), 0);
 
         // Budget vs actual comparison for current month
-        const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+        // The local month, as dayOfMonth below is. The UTC month turned over on
+        // the evening of the last day and compared next month's budget with
+        // this month's day count.
+        const currentMonth = todayYmd().slice(0, 7); // YYYY-MM
         const budgetAlerts: Record<string, unknown>[] = [];
         try {
           const budgetMonth = (await api.getBudgetMonth(currentMonth)) as unknown as {

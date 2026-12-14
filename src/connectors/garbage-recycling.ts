@@ -1,5 +1,6 @@
 import type { Connector, ConnectorConfig, ConnectorResult, Check } from '../types.js';
 import { PASS, FAIL, INFO } from '../test-icons.js';
+import { todayYmd as localToday } from '../dates.js';
 
 /**
  * Pure config-driven pickup scheduler. No API calls. Supports:
@@ -149,10 +150,17 @@ export function create(config: ConnectorConfig): Connector {
       const schedules = (config.schedules as ScheduleConfig[] | undefined) ?? [];
       const lookahead = (config.lookahead_days as number | undefined) ?? 7;
 
-      // UTC midnight for "today" so day arithmetic stays stable across DST.
-      const now = new Date();
-      const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      const todayYmd = ymd(today);
+      // "Today" is the household's wall-clock day, not the UTC one: the UTC
+      // date turns over in the evening west of Greenwich (and before the
+      // morning run far enough east of it), which moved every pickup one day
+      // and called tomorrow's bins "today". The date is then held as UTC
+      // midnight so the day arithmetic below stays stable across DST.
+      const tz =
+        (config.timezone as string | undefined) ??
+        process.env.TZ ??
+        Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const todayYmd = localToday(tz);
+      const today = new Date(`${todayYmd}T00:00:00Z`);
 
       const all: UpcomingPickup[] = [];
       for (const sched of schedules) {
