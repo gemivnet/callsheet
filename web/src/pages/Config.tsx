@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Button, Icon, PageHeader, Panel } from 'stylesheet/react';
 
 export function Config() {
   const [config, setConfig] = useState('');
@@ -41,28 +42,42 @@ export function Config() {
 
   return (
     <div>
-      <div className="page-header">
-        <h2>Config</h2>
-        <p className="page-description">Edit your config.yaml (shown as JSON). Changes are saved back as YAML.</p>
-      </div>
+      <PageHeader title="Config">
+        Edit your config.yaml (shown as JSON). Changes are saved back as YAML.
+      </PageHeader>
 
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
 
       {!loading && (
-        <div className="card">
-          <textarea
-            className="config-editor"
-            value={config}
-            onChange={(e) => setConfig(e.target.value)}
-            rows={30}
-          />
-          <div className="button-row" style={{ marginTop: '1rem' }}>
-            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-              {saving ? 'Saving...' : 'Save Config'}
-            </button>
-            {status && <span className={status.startsWith('Error') ? 'error' : 'success'}>{status}</span>}
+        <Panel>
+          <div className="ss-stack">
+            <textarea
+              className="ss-input ss-mono"
+              aria-label="config.yaml as JSON"
+              value={config}
+              onChange={(e) => setConfig(e.target.value)}
+              rows={30}
+              spellCheck={false}
+            />
+            <div className="ss-row">
+              <Button variant="primary" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Save Config'}
+              </Button>
+              {status === 'Saved!' && (
+                <span className="ss-tag ss-good" role="status">
+                  <Icon name="check" size={13} />
+                  {status}
+                </span>
+              )}
+              {status && status !== 'Saved!' && (
+                <p className="ss-error" role="alert">
+                  <Icon name="info" size={15} />
+                  <span>{status}</span>
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        </Panel>
       )}
     </div>
   );

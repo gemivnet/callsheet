@@ -1,4 +1,5 @@
 import React from 'react';
+import { Banner, Button, Icon, PageHeader, Panel } from 'stylesheet/react';
 import { useFetch } from '../hooks.js';
 
 interface BriefItem {
@@ -31,54 +32,56 @@ export function BriefDetail({ date, onBack }: Props) {
   const { data: brief, loading, error } = useFetch<Brief>(`/api/briefs/${date}`);
 
   return (
-    <div>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <button className="link-button" onClick={onBack}>
-          &larr; Back to Briefs
-        </button>
-      </div>
+    <div className="cs-stack">
+      <Button variant="ghost" icon="chevL" className="cs-start" onClick={onBack}>
+        Back to Briefs
+      </Button>
 
-      {loading && <p className="muted">Loading...</p>}
-      {error && <p className="error">Error: {error}</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
+      {error && <Banner tone="bad">Error: {error}</Banner>}
 
       {brief && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div>
-              <h2 style={{ margin: 0 }}>{brief.title}</h2>
-              {brief.subtitle && <p className="muted" style={{ margin: 0 }}>{brief.subtitle}</p>}
-              <p className="list-subtitle">{date}</p>
-            </div>
-            <a
-              href={`/api/briefs/${date}/pdf`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-              style={{ marginLeft: 'auto' }}
-            >
-              View PDF
-            </a>
-          </div>
+          <PageHeader
+            title={brief.title}
+            actions={
+              <a
+                className="ss-btn ss-btn-primary"
+                href={`/api/briefs/${date}/pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View PDF
+              </a>
+            }
+          >
+            {brief.subtitle && <>{brief.subtitle}<br /></>}
+            <span className="cs-date">{date}</span>
+          </PageHeader>
 
           {brief.sections.map((section, i) => (
-            <div key={i} className="card" style={{ marginBottom: '1rem' }}>
-              <h3>{section.heading}</h3>
-
-              {section.body && <p className="brief-body">{section.body}</p>}
+            <Panel key={i} title={section.heading}>
+              {section.body && <p className="cs-body">{section.body}</p>}
 
               {section.items && section.items.length > 0 && (
-                <div className="list">
+                <ul className="ss-rows">
                   {section.items.map((item, j) => (
-                    <div key={j} className={`brief-item ${item.urgent ? 'urgent' : ''} ${item.highlight ? 'highlight' : ''}`}>
-                      {item.checkbox && <span className="checkbox">☐</span>}
-                      {item.time && <span className="item-time">{item.time}</span>}
-                      <span className="item-label">{item.label}</span>
-                      {item.note && <span className="item-note">{item.note}</span>}
-                    </div>
+                    <li
+                      key={j}
+                      className={`cs-item ${item.urgent ? 'cs-urgent' : ''} ${item.highlight ? 'cs-highlight' : ''}`}
+                    >
+                      {item.urgent && <Icon name="bell" size={15} label="Urgent" />}
+                      {item.checkbox && <span className="cs-box" role="img" aria-label="Checkbox" />}
+                      {item.time && <span className="cs-time">{item.time}</span>}
+                      <span className="grow">
+                        {item.label}
+                        {item.note && <span className="cs-note">{item.note}</span>}
+                      </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
+            </Panel>
           ))}
         </>
       )}

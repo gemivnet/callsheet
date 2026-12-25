@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Button, Icon } from 'stylesheet/react';
+import type { IconName } from 'stylesheet/react';
 import { Dashboard } from './pages/Dashboard.js';
 import { Briefs } from './pages/Briefs.js';
 import { BriefDetail } from './pages/BriefDetail.js';
@@ -21,14 +23,14 @@ type Page =
   | { name: 'logs' }
   | { name: 'usage' };
 
-const navItems: { page: Page; label: string; icon: string }[] = [
-  { page: { name: 'dashboard' }, label: 'Dashboard', icon: '📊' },
-  { page: { name: 'briefs' }, label: 'Briefs', icon: '📄' },
-  { page: { name: 'connectors' }, label: 'Connectors', icon: '🔌' },
-  { page: { name: 'memory' }, label: 'Memory', icon: '🧠' },
-  { page: { name: 'config' }, label: 'Config', icon: '⚙️' },
-  { page: { name: 'usage' }, label: 'Usage', icon: '💰' },
-  { page: { name: 'logs' }, label: 'Logs', icon: '📋' },
+const navItems: { page: Page; label: string; icon: IconName }[] = [
+  { page: { name: 'dashboard' }, label: 'Dashboard', icon: 'home' },
+  { page: { name: 'briefs' }, label: 'Briefs', icon: 'check' },
+  { page: { name: 'connectors' }, label: 'Connectors', icon: 'link' },
+  { page: { name: 'memory' }, label: 'Memory', icon: 'star' },
+  { page: { name: 'config' }, label: 'Config', icon: 'gear' },
+  { page: { name: 'usage' }, label: 'Usage', icon: 'trend' },
+  { page: { name: 'logs' }, label: 'Logs', icon: 'activity' },
 ];
 
 export function App() {
@@ -44,15 +46,18 @@ export function App() {
       .catch(() => setNeedsSetup(false));
   }, []);
 
-  const navigate = (p: Page) => setPage(p);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const navigate = (p: Page) => {
+    setPage(p);
+    setMenuOpen(false);
+  };
 
   // Loading state
   if (needsSetup === null) {
     return (
-      <div className="layout">
-        <div className="content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <p className="muted">Loading...</p>
-        </div>
+      <div className="ss-empty">
+        <p>Loading...</p>
       </div>
     );
   }
@@ -63,29 +68,38 @@ export function App() {
   }
 
   return (
-    <div className="layout">
-      <nav className="sidebar">
-        <div className="sidebar-header">
-          <h1>Callsheet</h1>
-          <span className="sidebar-subtitle">Daily Brief Dashboard</span>
-        </div>
-        <ul className="nav-list">
-          {navItems.map((item) => (
-            <li key={item.label}>
+    <div className="ss-shell">
+      <div className="ss-shell-in">
+        <aside className="ss-side" data-open={menuOpen ? '' : undefined}>
+          <div className="ss-side-top">
+            <div className="ss-brand cs-brand">
+              Callsheet
+              <small>Daily Brief Dashboard</small>
+            </div>
+            <Button
+              className="ss-menu-btn"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              Menu
+            </Button>
+          </div>
+          <nav className="ss-nav" aria-label="Main">
+            {navItems.map((item) => (
               <button
-                className={`nav-item ${page.name === item.page.name ? 'active' : ''}`}
+                key={item.label}
+                type="button"
+                aria-current={page.name === item.page.name ? 'page' : undefined}
                 onClick={() => navigate(item.page)}
               >
-                <span className="nav-icon">{item.icon}</span>
+                <Icon name={item.icon} />
                 {item.label}
               </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className="content">
-        {renderPage(page, navigate)}
-      </main>
+            ))}
+          </nav>
+        </aside>
+        <main className="ss-main">{renderPage(page, navigate)}</main>
+      </div>
     </div>
   );
 }

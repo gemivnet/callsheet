@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageHeader, Panel, Stat } from 'stylesheet/react';
 import { useFetch } from '../hooks.js';
 
 interface UsageSummary {
@@ -14,68 +15,62 @@ interface UsageSummary {
 export function Usage() {
   const { data, loading } = useFetch<UsageSummary>('/api/usage');
 
+  const stats: [string, string | number][] = data
+    ? [
+        ['Month', data.month],
+        ['Total Cost', `$${data.total_cost_usd.toFixed(4)}`],
+        ['Briefs Generated', data.brief_count],
+        ['API Calls', data.total_api_calls],
+        ['Input Tokens', data.total_input_tokens.toLocaleString()],
+        ['Output Tokens', data.total_output_tokens.toLocaleString()],
+      ]
+    : [];
+
   return (
     <div>
-      <div className="page-header">
-        <h2>Usage</h2>
-        <p className="page-description">API cost tracking for the current month.</p>
-      </div>
+      <PageHeader title="Usage">API cost tracking for the current month.</PageHeader>
 
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
 
       {data && (
-        <>
-          <div className="card-grid">
-            <div className="card">
-              <div className="card-label">Month</div>
-              <div className="card-value">{data.month}</div>
-            </div>
-            <div className="card">
-              <div className="card-label">Total Cost</div>
-              <div className="card-value">${data.total_cost_usd.toFixed(4)}</div>
-            </div>
-            <div className="card">
-              <div className="card-label">Briefs Generated</div>
-              <div className="card-value">{data.brief_count}</div>
-            </div>
-            <div className="card">
-              <div className="card-label">API Calls</div>
-              <div className="card-value">{data.total_api_calls}</div>
-            </div>
-            <div className="card">
-              <div className="card-label">Input Tokens</div>
-              <div className="card-value">{data.total_input_tokens.toLocaleString()}</div>
-            </div>
-            <div className="card">
-              <div className="card-label">Output Tokens</div>
-              <div className="card-value">{data.total_output_tokens.toLocaleString()}</div>
-            </div>
+        <div className="cs-stack">
+          <div className="ss-grid">
+            {stats.map(([label, value]) => (
+              <Panel key={label}>
+                <Stat label={label} value={value} />
+              </Panel>
+            ))}
           </div>
 
           {Object.keys(data.by_model).length > 0 && (
-            <div className="card" style={{ marginTop: '1.5rem' }}>
-              <h3>By Model</h3>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Model</th>
-                    <th>Calls</th>
-                    <th>Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(data.by_model).map(([model, info]) => (
-                    <tr key={model}>
-                      <td>{model}</td>
-                      <td>{info.calls}</td>
-                      <td>${info.cost.toFixed(4)}</td>
+            <Panel title="By Model">
+              <div className="ss-table-wrap">
+                <table className="ss-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Model</th>
+                      <th scope="col" className="num">
+                        Calls
+                      </th>
+                      <th scope="col" className="num">
+                        Cost
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {Object.entries(data.by_model).map(([model, info]) => (
+                      <tr key={model}>
+                        <td>{model}</td>
+                        <td className="num">{info.calls}</td>
+                        <td className="num">${info.cost.toFixed(4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
           )}
-        </>
+        </div>
       )}
     </div>
   );

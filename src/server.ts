@@ -421,9 +421,11 @@ export function createApp(): express.Express {
       await exchangeCodeAndSave(pending.oauth2, code, pending.tokenPath);
       pendingOAuth.delete(state);
       res.send(
-        '<html><body style="font-family:system-ui;text-align:center;padding:3rem">' +
-          '<h2>Authorization complete!</h2>' +
-          '<p>You can close this window and return to the dashboard.</p>' +
+        '<!DOCTYPE html><html lang="en" data-theme="crisp" data-accent="cobalt">' +
+          '<head><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+          '<title>Callsheet</title><link rel="stylesheet" href="/styles.css"></head>' +
+          '<body><main class="ss-empty"><h2>Authorization complete!</h2>' +
+          '<p>You can close this window and return to the dashboard.</p></main>' +
           '<script>window.close()</script>' +
           '</body></html>',
       );

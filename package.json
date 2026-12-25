@@ -74,6 +74,7 @@
     "jest-junit": "^17.0.0",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
+    "stylesheet": "https://github.com/gemivnet/stylesheet/archive/refs/tags/v1.0.1.tar.gz",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",

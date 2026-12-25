@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button, Field, PageHeader, Panel } from 'stylesheet/react';
 
 interface Props {
   onComplete: () => void;
@@ -92,6 +93,20 @@ const CONNECTOR_INFO: {
       { key: 'password', label: 'Server password', placeholder: '' },
       { key: 'sync_id', label: 'Sync ID', placeholder: 'From Actual Budget settings' },
     ],
+  },
+];
+
+const MODELS = [
+  {
+    id: 'claude-sonnet-5-5',
+    name: 'Sonnet 5.5',
+    description:
+      'Fast and capable. Roughly $0.10-0.30/day depending on how busy the household is. Right for most households.',
+  },
+  {
+    id: 'claude-opus-5-5',
+    name: 'Opus 5.5',
+    description: 'Deeper reasoning, better cross-referencing. Roughly twice the cost of Sonnet 5.5.',
   },
 ];
 
@@ -234,59 +249,56 @@ export function Setup({ onComplete }: Props) {
     }
   };
 
+  const filled = Object.entries(context).filter(([, v]) => v.trim());
+
   return (
-    <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem' }}>
+    <div className="cs-setup">
       {/* Progress */}
-      <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '2rem' }}>
+      <div className="cs-steps">
         {STEPS.map((s, i) => (
-          <div
-            key={s}
-            style={{
-              flex: 1,
-              height: 4,
-              borderRadius: 2,
-              background: i <= stepIndex ? '#2563eb' : '#e5e7eb',
-            }}
-          />
+          <div key={s} className={i <= stepIndex ? 'cs-done' : undefined} />
         ))}
       </div>
 
       {/* Welcome */}
       {step === 'welcome' && (
-        <div>
-          <h2>Welcome to Callsheet</h2>
-          <p style={{ color: '#6b7280', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+        <div className="ss-stack">
+          <PageHeader title="Welcome to Callsheet" />
+          <p>
             This wizard will walk you through creating your configuration. You'll set up your API
             key, choose a model, enable connectors, and add household context.
           </p>
-          <p style={{ color: '#6b7280', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-            You can always change these settings later from the Config page.
-          </p>
-          <button className="btn btn-primary" onClick={() => setStep('api-key')}>
+          <p>You can always change these settings later from the Config page.</p>
+          <Button variant="primary" className="cs-start" onClick={() => setStep('api-key')}>
             Get Started
-          </button>
+          </Button>
         </div>
       )}
 
       {/* API Key */}
       {step === 'api-key' && (
-        <div>
-          <h2>Anthropic API Key</h2>
-          <p className="muted" style={{ marginBottom: '1rem' }}>
+        <div className="ss-stack">
+          <PageHeader title="Anthropic API Key">
             Sign up at{' '}
-            <a href="https://console.anthropic.com" target="_blank" rel="noreferrer">
+            <a
+              className="ss-link"
+              href="https://console.anthropic.com"
+              target="_blank"
+              rel="noreferrer"
+            >
               console.anthropic.com
             </a>{' '}
             and add credits ($5 covers months of daily briefs).
-          </p>
+          </PageHeader>
           <input
             type="password"
-            className="input"
+            className="ss-input"
+            aria-label="Anthropic API Key"
             placeholder="sk-ant-api03-..."
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
           />
-          <p className="muted" style={{ marginTop: '0.5rem', fontSize: '0.75rem' }}>
+          <p className="ss-hint">
             Stored in .env, never committed to git. You can also set this manually later.
           </p>
         </div>
@@ -294,300 +306,193 @@ export function Setup({ onComplete }: Props) {
 
       {/* Model */}
       {step === 'model' && (
-        <div>
-          <h2>Choose a Model</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="ss-stack">
+          <PageHeader title="Choose a Model" />
+          {MODELS.map((m) => (
             <label
-              className="card"
-              style={{
-                cursor: 'pointer',
-                border: model === 'claude-sonnet-5-5' ? '2px solid #2563eb' : '1px solid #e5e7eb',
-              }}
+              key={m.id}
+              className={`ss-panel cs-choice ${model === m.id ? 'cs-chosen' : ''}`}
             >
               <input
                 type="radio"
                 name="model"
-                value="claude-sonnet-5-5"
-                checked={model === 'claude-sonnet-5-5'}
+                className="ss-sr"
+                value={m.id}
+                checked={model === m.id}
                 onChange={(e) => setModel(e.target.value)}
-                style={{ display: 'none' }}
               />
-              <div style={{ fontWeight: 600 }}>Sonnet 5.5</div>
-              <div className="muted">
-                Fast and capable. Roughly $0.10-0.30/day depending on how busy the household is.
-                Right for most households.
-              </div>
+              <strong>{m.name}</strong>
+              <p className="ss-muted">{m.description}</p>
             </label>
-            <label
-              className="card"
-              style={{
-                cursor: 'pointer',
-                border: model === 'claude-opus-5-5' ? '2px solid #2563eb' : '1px solid #e5e7eb',
-              }}
-            >
-              <input
-                type="radio"
-                name="model"
-                value="claude-opus-5-5"
-                checked={model === 'claude-opus-5-5'}
-                onChange={(e) => setModel(e.target.value)}
-                style={{ display: 'none' }}
-              />
-              <div style={{ fontWeight: 600 }}>Opus 5.5</div>
-              <div className="muted">
-                Deeper reasoning, better cross-referencing. Roughly twice the cost of Sonnet 5.5.
-              </div>
-            </label>
-          </div>
+          ))}
         </div>
       )}
 
       {/* Connectors */}
       {step === 'connectors' && (
-        <div>
-          <h2>Enable Connectors</h2>
-          <p className="muted" style={{ marginBottom: '1rem' }}>
+        <div className="ss-stack">
+          <PageHeader title="Enable Connectors">
             Pick the data sources you want. Start with 1-2 and add more later.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {CONNECTOR_INFO.map((conn) => (
-              <div key={conn.key} className="card" style={{ padding: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={enabledConnectors.has(conn.key)}
-                    onChange={() => toggleConnector(conn.key)}
-                    style={{ width: 18, height: 18 }}
-                  />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{conn.label}</div>
-                    <div className="muted">{conn.description}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Auth: {conn.auth}</div>
-                  </div>
+          </PageHeader>
+          {CONNECTOR_INFO.map((conn) => (
+            <Panel key={conn.key}>
+              <label className="ss-check cs-check-label">
+                <input
+                  type="checkbox"
+                  checked={enabledConnectors.has(conn.key)}
+                  onChange={() => toggleConnector(conn.key)}
+                />
+                <span>
+                  <strong>{conn.label}</strong>
+                  <span className="ss-muted">{conn.description}</span>
+                  <span className="ss-hint">Auth: {conn.auth}</span>
+                </span>
+              </label>
+              {enabledConnectors.has(conn.key) && conn.fields && (
+                <div className="ss-stack cs-fields">
+                  {conn.fields.map((field) => (
+                    <Field
+                      key={field.key}
+                      label={field.label}
+                      type={field.type ?? 'text'}
+                      placeholder={field.placeholder}
+                      value={connectorFields[conn.key]?.[field.key] ?? ''}
+                      onChange={(e) => setField(conn.key, field.key, e.target.value)}
+                    />
+                  ))}
                 </div>
-                {enabledConnectors.has(conn.key) && conn.fields && (
-                  <div
-                    style={{
-                      marginTop: '0.75rem',
-                      paddingTop: '0.75rem',
-                      borderTop: '1px solid #f3f4f6',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    {conn.fields.map((field) => (
-                      <div key={field.key}>
-                        <label
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 500,
-                            color: '#6b7280',
-                            display: 'block',
-                            marginBottom: '0.25rem',
-                          }}
-                        >
-                          {field.label}
-                        </label>
-                        <input
-                          type={field.type ?? 'text'}
-                          className="input"
-                          placeholder={field.placeholder}
-                          value={connectorFields[conn.key]?.[field.key] ?? ''}
-                          onChange={(e) => setField(conn.key, field.key, e.target.value)}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+              )}
+            </Panel>
+          ))}
         </div>
       )}
 
       {/* Context */}
       {step === 'context' && (
-        <div>
-          <h2>Household Context</h2>
-          <p className="muted" style={{ marginBottom: '1rem' }}>
+        <div className="ss-stack">
+          <PageHeader title="Household Context">
             Tell Claude about your household so it can make smarter connections. Include names,
             schedules, deadlines, health needs — anything that helps personalize the brief.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {Object.entries(context).map(([key, val]) => (
-              <div key={key}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '0.25rem',
-                  }}
-                >
-                  {key === 'people' ? (
-                    <label style={{ fontSize: '0.75rem', fontWeight: 500, color: '#6b7280' }}>
-                      People
-                    </label>
-                  ) : (
-                    <input
-                      type="text"
-                      value={key.startsWith('custom_') ? '' : key}
-                      placeholder="Label (e.g. work, health, travel)"
-                      onChange={(e) => {
-                        const newKey = e.target.value || key;
-                        if (newKey !== key) {
-                          setContext((prev) => {
-                            const next: Record<string, string> = {};
-                            for (const [k, v] of Object.entries(prev)) {
-                              next[k === key ? newKey : k] = v;
-                            }
-                            return next;
-                          });
-                        }
-                      }}
-                      style={{
-                        border: 'none',
-                        fontSize: '0.75rem',
-                        fontWeight: 500,
-                        color: '#6b7280',
-                        background: 'transparent',
-                        outline: 'none',
-                      }}
-                    />
-                  )}
-                  {key !== 'people' && (
-                    <button
-                      className="btn-danger-small"
-                      onClick={() => removeContextField(key)}
-                      style={{ fontSize: '0.65rem' }}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  className="config-editor"
-                  style={{ height: 60, fontSize: '0.8rem' }}
-                  placeholder={
-                    key === 'people'
-                      ? 'Alex (32) and Jordan (30)'
-                      : 'Describe this aspect of your household...'
-                  }
-                  value={val}
-                  onChange={(e) => setContextField(key, e.target.value)}
-                />
+          </PageHeader>
+          {Object.entries(context).map(([key, val]) => (
+            <div key={key} className="ss-field">
+              <div className="cs-between">
+                {key === 'people' ? (
+                  <label className="ss-label" htmlFor="context-people">
+                    People
+                  </label>
+                ) : (
+                  <input
+                    type="text"
+                    className="ss-input"
+                    aria-label="Label"
+                    value={key.startsWith('custom_') ? '' : key}
+                    placeholder="Label (e.g. work, health, travel)"
+                    onChange={(e) => {
+                      const newKey = e.target.value || key;
+                      if (newKey !== key) {
+                        setContext((prev) => {
+                          const next: Record<string, string> = {};
+                          for (const [k, v] of Object.entries(prev)) {
+                            next[k === key ? newKey : k] = v;
+                          }
+                          return next;
+                        });
+                      }
+                    }}
+                  />
+                )}
+                {key !== 'people' && (
+                  <Button variant="danger" size="sm" onClick={() => removeContextField(key)}>
+                    Remove
+                  </Button>
+                )}
               </div>
-            ))}
-            <button
-              className="btn btn-secondary"
-              onClick={addContextField}
-              style={{ alignSelf: 'flex-start' }}
-            >
-              + Add field
-            </button>
-          </div>
+              <textarea
+                id={key === 'people' ? 'context-people' : undefined}
+                className="ss-input"
+                placeholder={
+                  key === 'people'
+                    ? 'Alex (32) and Jordan (30)'
+                    : 'Describe this aspect of your household...'
+                }
+                value={val}
+                onChange={(e) => setContextField(key, e.target.value)}
+              />
+            </div>
+          ))}
+          <Button icon="plus" className="cs-start" onClick={addContextField}>
+            Add field
+          </Button>
         </div>
       )}
 
       {/* Review */}
       {step === 'review' && (
-        <div>
-          <h2>Review</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div className="card">
-              <div className="card-label">Model</div>
-              <div className="card-value" style={{ fontSize: '0.875rem' }}>
-                {model.includes('sonnet') ? 'Sonnet' : 'Opus'}
+        <div className="ss-stack">
+          <PageHeader title="Review" />
+          <Panel title="Model">{model.includes('sonnet') ? 'Sonnet' : 'Opus'}</Panel>
+          <Panel title="API Key">
+            <span className="cs-value">
+              {apiKey ? `${apiKey.slice(0, 12)}...` : 'Not set (set manually in .env)'}
+            </span>
+          </Panel>
+          <Panel title="Connectors">
+            {enabledConnectors.size === 0 ? (
+              <span className="ss-muted">None enabled</span>
+            ) : (
+              <div className="ss-row">
+                {[...enabledConnectors].map((c) => (
+                  <span key={c} className="ss-tag">
+                    {CONNECTOR_INFO.find((ci) => ci.key === c)?.label ?? c}
+                  </span>
+                ))}
               </div>
-            </div>
-            <div className="card">
-              <div className="card-label">API Key</div>
-              <div className="card-value" style={{ fontSize: '0.875rem' }}>
-                {apiKey ? `${apiKey.slice(0, 12)}...` : 'Not set (set manually in .env)'}
+            )}
+          </Panel>
+          <Panel title="Household Context">
+            {filled.length === 0 ? (
+              <span className="ss-muted">None added</span>
+            ) : (
+              <div className="ss-row">
+                {filled.map(([k]) => (
+                  <span key={k} className="ss-tag">
+                    {k}
+                  </span>
+                ))}
               </div>
-            </div>
-            <div className="card">
-              <div className="card-label">Connectors</div>
-              <div style={{ fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                {enabledConnectors.size === 0 ? (
-                  <span className="muted">None enabled</span>
-                ) : (
-                  [...enabledConnectors].map((c) => (
-                    <span
-                      key={c}
-                      className="badge badge-green"
-                      style={{ marginRight: '0.375rem', marginBottom: '0.25rem' }}
-                    >
-                      {CONNECTOR_INFO.find((ci) => ci.key === c)?.label ?? c}
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-            <div className="card">
-              <div className="card-label">Household Context</div>
-              <div style={{ fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                {Object.entries(context).filter(([, v]) => v.trim()).length === 0 ? (
-                  <span className="muted">None added</span>
-                ) : (
-                  Object.entries(context)
-                    .filter(([, v]) => v.trim())
-                    .map(([k]) => (
-                      <span
-                        key={k}
-                        className="badge badge-gray"
-                        style={{ marginRight: '0.375rem', marginBottom: '0.25rem' }}
-                      >
-                        {k}
-                      </span>
-                    ))
-                )}
-              </div>
-            </div>
-          </div>
+            )}
+          </Panel>
 
           {error && (
-            <p className="error" style={{ marginTop: '1rem' }}>
+            <p className="ss-error" role="alert">
               {error}
             </p>
           )}
 
-          <div style={{ marginTop: '1rem' }}>
-            <p className="muted" style={{ marginBottom: '0.75rem' }}>
-              This will create <code>config.yaml</code>
-              {apiKey ? ' and update ' : ''}
-              {apiKey ? <code>.env</code> : ''} in the project root.
-              {enabledConnectors.has('google_calendar') || enabledConnectors.has('gmail')
-                ? ' You can authorize Google connectors from the Connectors page after setup.'
-                : ''}
-            </p>
-          </div>
+          <p className="ss-muted">
+            This will create <code className="ss-mono">config.yaml</code>
+            {apiKey ? ' and update ' : ''}
+            {apiKey ? <code className="ss-mono">.env</code> : ''} in the project root.
+            {enabledConnectors.has('google_calendar') || enabledConnectors.has('gmail')
+              ? ' You can authorize Google connectors from the Connectors page after setup.'
+              : ''}
+          </p>
         </div>
       )}
 
       {/* Navigation */}
       {step !== 'welcome' && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginTop: '1.5rem',
-            paddingTop: '1.5rem',
-            borderTop: '1px solid #e5e7eb',
-          }}
-        >
-          <button className="btn btn-secondary" onClick={() => setStep(STEPS[stepIndex - 1])}>
-            Back
-          </button>
+        <div className="cs-between cs-footer">
+          <Button onClick={() => setStep(STEPS[stepIndex - 1])}>Back</Button>
           {step === 'review' ? (
-            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+            <Button variant="primary" onClick={handleSave} disabled={saving}>
               {saving ? 'Saving...' : 'Save & Finish'}
-            </button>
+            </Button>
           ) : (
-            <button className="btn btn-primary" onClick={() => setStep(STEPS[stepIndex + 1])}>
+            <Button variant="primary" onClick={() => setStep(STEPS[stepIndex + 1])}>
               Continue
-            </button>
+            </Button>
           )}
         </div>
       )}

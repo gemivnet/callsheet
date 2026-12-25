@@ -1,4 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Button, PageHeader, Panel } from 'stylesheet/react';
+import { CheckIcon } from '../components/CheckIcon.js';
+import { EnabledTag } from '../components/EnabledTag.js';
 import { useFetch } from '../hooks.js';
 
 interface CheckResult {
@@ -85,153 +88,98 @@ export function ConnectorDetail({ connector, onBack }: Props) {
   const label = LABELS[connector] ?? connector;
 
   return (
-    <div>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <button className="link-button" onClick={onBack}>
-          ← Back to Connectors
-        </button>
-      </div>
+    <div className="cs-stack">
+      <Button variant="ghost" icon="chevL" className="cs-start" onClick={onBack}>
+        Back to Connectors
+      </Button>
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1.25rem',
-        }}
-      >
-        <h2 style={{ marginBottom: 0 }}>{label}</h2>
-        {data && (
-          <span
-            className={`badge ${data.enabled ? 'badge-green' : 'badge-gray'}`}
-          >
-            {data.enabled ? 'Enabled' : 'Disabled'}
-          </span>
-        )}
-      </div>
+      <PageHeader title={label} actions={data && <EnabledTag enabled={data.enabled} />} />
 
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
 
       {data && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <>
           {/* Status Checks */}
-          <div className="card">
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '0.75rem',
-              }}
-            >
-              <h3 style={{ marginBottom: 0 }}>Status Checks</h3>
-              <button className="btn btn-secondary" onClick={refetch}>
-                Re-check
-              </button>
-            </div>
+          <Panel title="Status Checks" actions={<Button onClick={refetch}>Re-check</Button>}>
             {data.checks.length === 0 ? (
-              <p className="muted">No validation checks available.</p>
+              <p className="ss-muted">No validation checks available.</p>
             ) : (
-              <div className="check-list">
+              <ul className="ss-rows">
                 {data.checks.map((check, i) => (
-                  <div key={i} className="check-item">
-                    <span className="check-icon">{check.icon}</span>
-                    <span>{check.message}</span>
-                    {check.detail && (
-                      <span className="muted"> — {check.detail}</span>
-                    )}
-                  </div>
+                  <li key={i} className="cs-check">
+                    <CheckIcon icon={check.icon} />
+                    <span className="grow cs-value">
+                      {check.message}
+                      {check.detail && <span className="ss-muted"> — {check.detail}</span>}
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Panel>
 
           {/* Auth section */}
           {data.has_auth && (
-            <div className="card">
-              <h3>Authorization</h3>
-              <p className="muted" style={{ marginBottom: '0.75rem' }}>
-                This connector uses OAuth. Authorize accounts to grant read
-                access.
-              </p>
-              {data.accounts && data.accounts.length > 0 ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem',
-                  }}
-                >
-                  {data.accounts.map((acct) => (
-                    <div
-                      key={acct}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '0.5rem 0',
-                        borderBottom: '1px solid #f3f4f6',
-                      }}
-                    >
-                      <span style={{ fontSize: '0.875rem' }}>{acct}</span>
-                      <button
-                        className="btn btn-primary"
-                        onClick={() => handleAuth(acct)}
-                        disabled={authLoading === acct}
-                        style={{ fontSize: '0.8rem', padding: '0.375rem 0.75rem' }}
-                      >
-                        {authLoading === acct
-                          ? 'Authorizing...'
-                          : 'Authorize'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <button
-                  className="btn btn-primary"
-                  onClick={() => handleAuth()}
-                  disabled={authLoading !== null}
-                >
-                  {authLoading ? 'Authorizing...' : `Authorize ${label}`}
-                </button>
-              )}
-            </div>
+            <Panel title="Authorization">
+              <div className="ss-stack">
+                <p className="ss-muted">
+                  This connector uses OAuth. Authorize accounts to grant read access.
+                </p>
+                {data.accounts && data.accounts.length > 0 ? (
+                  <ul className="ss-rows">
+                    {data.accounts.map((acct) => (
+                      <li key={acct} className="cs-between">
+                        <span className="cs-value">{acct}</span>
+                        <Button onClick={() => handleAuth(acct)} disabled={authLoading === acct}>
+                          {authLoading === acct ? 'Authorizing...' : 'Authorize'}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Button
+                    variant="primary"
+                    className="cs-start"
+                    onClick={() => handleAuth()}
+                    disabled={authLoading !== null}
+                  >
+                    {authLoading ? 'Authorizing...' : `Authorize ${label}`}
+                  </Button>
+                )}
+              </div>
+            </Panel>
           )}
 
           {/* Configuration */}
-          <div className="card">
-            <h3>Configuration</h3>
+          <Panel title="Configuration">
             {Object.keys(data.config).length === 0 ? (
-              <p className="muted">
-                Not configured. Add this connector to your config.yaml.
-              </p>
+              <p className="ss-muted">Not configured. Add this connector to your config.yaml.</p>
             ) : (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Key</th>
-                    <th>Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(data.config).map(([key, val]) => (
-                    <tr key={key}>
-                      <td>
-                        <code>{key}</code>
-                      </td>
-                      <td>
-                        {typeof val === 'object'
-                          ? JSON.stringify(val, null, 2)
-                          : String(val)}
-                      </td>
+              <div className="ss-table-wrap">
+                <table className="ss-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Key</th>
+                      <th scope="col">Value</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {Object.entries(data.config).map(([key, val]) => (
+                      <tr key={key}>
+                        <td>
+                          <code className="ss-mono cs-key">{key}</code>
+                        </td>
+                        <td className="cs-value">
+                          {typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
-        </div>
+          </Panel>
+        </>
       )}
     </div>
   );

@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { Button, PageHeader, Panel, Stat, Tag } from 'stylesheet/react';
+import { BriefRows } from '../components/BriefRows.js';
+import type { BriefSummary } from '../components/BriefRows.js';
 import { useFetch } from '../hooks.js';
 
 interface HealthData {
@@ -6,13 +9,6 @@ interface HealthData {
   mode: string;
   uptime_seconds: number;
   generating: boolean;
-}
-
-interface BriefSummary {
-  date: string;
-  title: string;
-  subtitle: string | null;
-  sections: number;
 }
 
 interface Props {
@@ -45,65 +41,55 @@ export function Dashboard({ onNavigate }: Props) {
 
   return (
     <div>
-      <h2>Dashboard</h2>
+      <PageHeader title="Dashboard" />
 
-      <div className="card-grid">
-        <div className="card">
-          <div className="card-label">Status</div>
-          <div className="card-value" style={{ color: health ? '#16a34a' : '#9ca3af' }}>
-            {health ? 'Online' : 'Loading...'}
-          </div>
-          {health && <div className="card-meta">Uptime: {formatUptime(health.uptime_seconds)}</div>}
+      <div className="cs-stack">
+        <div className="ss-grid">
+          <Panel>
+            <Stat label="Status" value={health ? <Tag tone="good">Online</Tag> : 'Loading...'}>
+              {health && `Uptime: ${formatUptime(health.uptime_seconds)}`}
+            </Stat>
+          </Panel>
+
+          <Panel>
+            <Stat
+              label="Today's Brief"
+              value={
+                todayBrief ? (
+                  <button
+                    type="button"
+                    className="cs-link ss-link"
+                    onClick={() => onNavigate({ name: 'brief', date: today })}
+                  >
+                    {todayBrief.title}
+                  </button>
+                ) : (
+                  <span className="ss-muted">Not generated</span>
+                )
+              }
+            />
+          </Panel>
+
+          <Panel>
+            <Stat label="Total Briefs" value={briefsData?.briefs?.length ?? 0} />
+          </Panel>
         </div>
 
-        <div className="card">
-          <div className="card-label">Today&apos;s Brief</div>
-          <div className="card-value">
-            {todayBrief ? (
-              <button className="link-button" onClick={() => onNavigate({ name: 'brief', date: today })}>
-                {todayBrief.title}
-              </button>
-            ) : (
-              <span style={{ color: '#9ca3af' }}>Not generated</span>
-            )}
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-label">Total Briefs</div>
-          <div className="card-value">{briefsData?.briefs?.length ?? 0}</div>
-        </div>
-      </div>
-
-      <div className="card" style={{ marginTop: '1.5rem' }}>
-        <h3>Quick Actions</h3>
-        <div className="button-row">
-          <button className="btn btn-primary" onClick={handleGenerate} disabled={generating}>
+        <Panel title="Quick Actions">
+          <Button variant="primary" onClick={handleGenerate} disabled={generating}>
             {generating ? 'Generating...' : 'Generate Brief Now'}
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Panel>
 
-      {briefsData && briefsData.briefs.length > 0 && (
-        <div className="card" style={{ marginTop: '1.5rem' }}>
-          <h3>Recent Briefs</h3>
-          <div className="list">
-            {briefsData.briefs.slice(0, 7).map((brief) => (
-              <button
-                key={brief.date}
-                className="list-item"
-                onClick={() => onNavigate({ name: 'brief', date: brief.date })}
-              >
-                <div>
-                  <div className="list-title">{brief.title}</div>
-                  {brief.subtitle && <div className="list-subtitle">{brief.subtitle}</div>}
-                </div>
-                <span className="list-meta">{brief.date}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+        {briefsData && briefsData.briefs.length > 0 && (
+          <Panel title="Recent Briefs">
+            <BriefRows
+              briefs={briefsData.briefs.slice(0, 7)}
+              onOpen={(date) => onNavigate({ name: 'brief', date })}
+            />
+          </Panel>
+        )}
+      </div>
     </div>
   );
 }

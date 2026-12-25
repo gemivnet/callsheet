@@ -1,4 +1,6 @@
 import React from 'react';
+import { Icon, PageHeader, Panel } from 'stylesheet/react';
+import { EnabledTag } from '../components/EnabledTag.js';
 import { useFetch } from '../hooks.js';
 
 interface ConnectorInfo {
@@ -28,44 +30,35 @@ export function Connectors({ onNavigate }: Props) {
 
   return (
     <div>
-      <div className="page-header">
-        <h2>Connectors</h2>
-        <p className="page-description">Data sources that feed into your daily brief.</p>
-      </div>
+      <PageHeader title="Connectors">Data sources that feed into your daily brief.</PageHeader>
 
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
 
       {data && (
-        <div className="card">
-          <div className="list">
+        <Panel>
+          <ul className="ss-rows">
             {data.connectors.map((conn) => (
-              <button
-                key={conn.name}
-                className="list-item"
-                onClick={() =>
-                  onNavigate({ name: 'connector-detail', connector: conn.name })
-                }
-              >
-                <div>
-                  <div className="list-title">{LABELS[conn.name] ?? conn.name}</div>
-                  <div className="list-subtitle">
-                    {conn.has_auth && 'OAuth'}
-                    {conn.has_auth && conn.has_validate && ' · '}
-                    {conn.has_validate && 'Validatable'}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span
-                    className={`badge ${conn.enabled ? 'badge-green' : 'badge-gray'}`}
-                  >
-                    {conn.enabled ? 'Enabled' : 'Disabled'}
+              <li key={conn.name}>
+                <button
+                  type="button"
+                  className="cs-open"
+                  onClick={() => onNavigate({ name: 'connector-detail', connector: conn.name })}
+                >
+                  <span className="grow">
+                    {LABELS[conn.name] ?? conn.name}
+                    <span className="sub">
+                      {conn.has_auth && 'OAuth'}
+                      {conn.has_auth && conn.has_validate && ' · '}
+                      {conn.has_validate && 'Validatable'}
+                    </span>
                   </span>
-                  <span className="muted">›</span>
-                </div>
-              </button>
+                  <EnabledTag enabled={conn.enabled} />
+                  <Icon name="chevR" size={16} />
+                </button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Panel>
       )}
     </div>
   );

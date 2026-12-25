@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, PageHeader, Panel } from 'stylesheet/react';
 import { useFetch } from '../hooks.js';
 
 interface LogsData {
@@ -11,25 +12,21 @@ export function Logs() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <div>
-          <h2 style={{ marginBottom: '0.25rem' }}>Logs</h2>
-          <p className="page-description">Output from scheduled generation runs.</p>
-        </div>
-        <button className="btn btn-secondary" onClick={refetch}>Refresh</button>
-      </div>
+      <PageHeader title="Logs" actions={<Button onClick={refetch}>Refresh</Button>}>
+        Output from scheduled generation runs.
+      </PageHeader>
 
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <p className="ss-muted">Loading...</p>}
 
       {data && (
-        <div className="card">
-          <div className="card-meta" style={{ marginBottom: '0.5rem' }}>
+        <Panel>
+          <p className="ss-hint">
             Showing last {data.lines.length} of {data.total} lines
-          </div>
-          <pre className="log-viewer">
+          </p>
+          <pre className="cs-log ss-mono">
             {data.lines.length > 0 ? data.lines.join('\n') : 'No logs yet.'}
           </pre>
-        </div>
+        </Panel>
       )}
     </div>
   );
