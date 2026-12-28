@@ -54,9 +54,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@anthropic-ai/sdk@npm:1.20.0":
-  version: 1.20.0
-  resolution: "@anthropic-ai/sdk@npm:1.20.0"
+"@anthropic-ai/sdk@npm:1.25.0":
+  version: 1.25.0
+  resolution: "@anthropic-ai/sdk@npm:1.25.0"
   dependencies:
     "@opentelemetry/api": "npm:^1.4.1"
     json-schema-to-ts: "npm:^3.1.1"
@@ -68,7 +68,7 @@ __metadata:
       optional: true
   bin:
     anthropic-ai-sdk: bin/cli
-  checksum: 10c0/db1cd2687ad5bd35ecbf1ece9295b21d91b683208d30c32e4305d08597a4aee6ee4eea4f178b8d4a2ebd3b31bf2051076dc8054ba4c7defae5c2ab2ff876fb62
+  checksum: 10c0/f873f8c6e37cbee6efd4acbdd4f80bcd633b7ba375a2ae1a8b1b10ccc2c67dcbc86594ad2b5a7c80eec343e1f3c3ccef7770134602b33c9d4ebfe736832b57fe
   languageName: node
   linkType: hard
 
@@ -2980,7 +2980,7 @@ __metadata:
   resolution: "callsheet@workspace:."
   dependencies:
     "@actual-app/api": "npm:^26.12.0"
-    "@anthropic-ai/sdk": "npm:1.20.0"
+    "@anthropic-ai/sdk": "npm:1.25.0"
     "@changesets/cli": "npm:^3.1.0"
     "@eslint/js": "npm:^10.0.1"
     "@react-pdf/renderer": "npm:^4.9.2"
@@ -2996,14 +2996,14 @@ __metadata:
     eslint-config-prettier: "npm:^10.2.0"
     eslint-plugin-prettier: "npm:^5.5.7"
     express: "npm:^5.3.0"
-    google-auth-library: "npm:^11.4.0"
+    google-auth-library: "npm:^11.4.1"
     googleapis: "npm:^191.0.0"
     husky: "npm:^9.1.7"
     jest: "npm:^30.5.2"
     jest-junit: "npm:^17.0.0"
-    js-yaml: "npm:^5.6.0"
+    js-yaml: "npm:^5.6.1"
     lint-staged: "npm:^17.7.0"
-    node-cron: "npm:^4.6.0"
+    node-cron: "npm:^4.6.2"
     prettier: "npm:^3.10.2"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
@@ -4193,9 +4193,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-auth-library@npm:^11.4.0":
-  version: 11.4.0
-  resolution: "google-auth-library@npm:11.4.0"
+"google-auth-library@npm:^11.4.1":
+  version: 11.4.1
+  resolution: "google-auth-library@npm:11.4.1"
   dependencies:
     base64-js: "npm:^1.3.0"
     ecdsa-sig-formatter: "npm:^1.0.11"
@@ -4203,7 +4203,7 @@ __metadata:
     gcp-metadata: "npm:^9.2.1"
     google-logging-utils: "npm:^2.1.0"
     jws: "npm:^4.0.0"
-  checksum: 10c0/c203e5a9fd1a8c6f531341d608933dd0213a1c6aea5fc249c7d7b2589373ecc62d1d3666cdd0873cba0f0a54dc9473b5cbaaea1e108eddf6714a3be5d945dff2
+  checksum: 10c0/94d2fbb11a1d0fc9a9505e0216fec64c786593ea9294ae0f108781a4c8b7123ae3b7f1c95b14c5d501a9d566d59e24663ef96043aa631210d3a4f4e67a142a31
   languageName: node
   linkType: hard
 
@@ -5152,14 +5152,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:^5.6.0":
-  version: 5.6.0
-  resolution: "js-yaml@npm:5.6.0"
+"js-yaml@npm:^5.6.1":
+  version: 5.6.1
+  resolution: "js-yaml@npm:5.6.1"
   dependencies:
     argparse: "npm:^3.0.3"
   bin:
     js-yaml: bin/js-yaml.mjs
-  checksum: 10c0/ce17a1209c69bdba8725dda4e9a2067eba89461dda23ed24cdfec7dab968b39e5fe1610c5d3cf2ab28588a2c93744ca270bbeb6f50dc618f076e5bd10c94e7fd
+  checksum: 10c0/6b73683797aa43b6cc2aacbf6ab1fb1e3e59d9731ebf83d516921ccb2c5b05f19d4ccd296be8b2d3a70d517182cf68acb69a995bc1925cdf284442b16da36fc9
   languageName: node
   linkType: hard
 
@@ -5553,10 +5553,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-cron@npm:^4.6.0":
-  version: 4.6.0
-  resolution: "node-cron@npm:4.6.0"
-  checksum: 10c0/6523219aedd60441b43acb65670d98751a875185d88666d32ee62b044f15ffdd6a5d5422f0a060a324df918990f218fe9e400bf1db54d308a72642e396a1fbd2
+"node-cron@npm:^4.6.2":
+  version: 4.6.2
+  resolution: "node-cron@npm:4.6.2"
+  checksum: 10c0/973cd7a235809c8a88a4e22be3c8e27c3e63551428639849b3054b878b2d56f4598ec0c1e4aa928ba5d9879cf7349287b32a2d0fb2e37af78b05dca9ec736976
   languageName: node
   linkType: hard
 
