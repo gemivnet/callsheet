@@ -697,11 +697,11 @@ connectors:
 | Key | Default | What it does |
 | --- | --- | --- |
 | `timezone` | `TZ` env, then system | IANA zone for the brief's date, filenames, connector windows and the scheduler. Set it explicitly. |
-| `auto_close_tasks` | `false` | Closes Todoist tasks that an email or transaction proves are done. Each closure must quote its evidence, which is checked before anything is touched; at most three per run, and only on real runs: a preview never closes anything. Closures are logged and reported in the next brief. |
+| `auto_close_tasks` | `false` | Closes Todoist tasks that an email or transaction proves are done. Each closure must quote its evidence, which is checked before anything is touched; at most three per run, and only on real runs: a preview never closes anything. Closures are logged and reported in the next brief, however many days later that is. |
 | `task_coach` | off | Focus picks, stuck-task decisions and captures — see [Task coach](#task-coach). |
 | `weekly_review_day` | off | Day name or `0`-`6` for a short week-in-review section at the top of that day's brief, and a Housekeeping list of stale `context` entries. |
-| `vacation` | none | Date ranges where brief generation is skipped, inclusive on both ends. Honoured by both the in-container scheduler and the CLI. Pass `--force` to generate anyway. |
-| `notify_webhook` | none | URL posted to as `{title, message}` when a brief can't be written, isn't printed, gets stuck in the print queue, or a connector fails two scheduled mornings running. One short ASCII line, so it survives an SMS gateway. |
+| `vacation` | none | Date ranges where brief generation is skipped, inclusive on both ends. Honoured by both the in-container scheduler and the CLI. Dates are YYYY-MM-DD; an entry with an impossible date, or an end before its start, is ignored and logged. Pass `--force` to generate anyway. |
+| `notify_webhook` | none | URL posted to as `{title, message}` when a brief can't be written, isn't printed, gets stuck in the print queue, or a connector fails, wholly or for one of its accounts, two scheduled mornings running. One short ASCII line, so it survives an SMS gateway. |
 | `heartbeat_url` | none | Fetched after every scheduled run that produced and printed a brief — e.g. a healthchecks.io check, as a dead-man's switch for runs that never start. |
 | `feedback_notes` | none | Your own notes to the writer (see [Your own feedback](#your-own-feedback)). |
 | `living_context` | off | Learn household changes from the data, with evidence (see [Living context](#living-context)). |
@@ -784,7 +784,7 @@ paper.
 |----------|---------|-------------|
 | `MODE` | `headless_docker` | `headless_docker` or `headed_docker` |
 | `CRON_SCHEDULE` | `30 6 * * *` | Cron expression for brief generation |
-| `TZ` | `UTC` | Timezone for scheduling (set to your local zone, e.g. `America/Denver`) |
+| `TZ` | `UTC` | Timezone for scheduling when the config has no `timezone`; `timezone` wins when set (e.g. `America/Denver`) |
 | `CONFIG_PATH` | `config.yaml` | Path to config file inside container |
 | `OUTPUT_DIR` | `output` | Path to output directory inside container |
 | `PORT` | `3000` | Dashboard port (headed mode only) |

@@ -750,3 +750,112 @@ describe('runExclusive', () => {
     expect(scheduler.isGenerating()).toBe(false);
   });
 });
+
+describe('a missed evening run caught up after midnight', () => {
+  const at10pm = { match: (d: Date) => d.getHours() === 22 && d.getMinutes() === 0 };
+
+  it('is produced once, not again on every watchdog check until the window closes', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockLoadConfig.mockReturnValue({ output_dir: '/tmp/out' });
+    let status: Record<string, unknown> = { lastScheduled: { date: '2026-10-13' } };
+    mockReadStatus.mockImplementation(() => status);
+    let now = new Date(2026, 9, 15, 0, 30);
+    // The run records the date it ran on, which is already the next day.
+    mockRunPipeline.mockImplementation(() => {
+      status = { lastScheduled: { date: '2026-10-15', startedAt: now.toISOString() } };
+      return Promise.resolve(OK_RUN);
+    });
+
+    for (; now < new Date(2026, 9, 15, 4, 0); now = new Date(now.getTime() + 15 * 60_000)) {
+      await scheduler.catchUpIfDue(at10pm, '/tmp/config.yaml', now);
+    }
+
+    expect(mockRunPipeline).toHaveBeenCalledTimes(1);
+    logSpy.mockRestore();
+  });
+});
+
+describe('startScheduler time zone', () => {
+  it("adopts the household's timezone before cron works out when to fire", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'UTC';
+    process.env.CATCHUP_HOURS = '0';
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockValidate.mockReturnValue(true);
+    // What the real loadConfig does with a configured timezone.
+    mockLoadConfig.mockImplementation(() => {
+      process.env.TZ = 'America/Denver';
+      return { timezone: 'America/Denver' };
+    });
+    let zoneAtSchedule: string | undefined;
+    mockSchedule.mockImplementation(() => {
+      zoneAtSchedule = process.env.TZ;
+      return fakeTask();
+    });
+    try {
+      scheduler.startScheduler('30 6 * * *', '/tmp/config.yaml');
+      expect(zoneAtSchedule).toBe('America/Denver');
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+      delete process.env.CATCHUP_HOURS;
+      mockSchedule.mockReset();
+      logSpy.mockRestore();
+    }
+  });
+
+  it('still starts when the config cannot be read yet', () => {
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockValidate.mockReturnValue(true);
+    mockLoadConfig.mockImplementation(() => {
+      throw new Error('gone');
+    });
+    mockSchedule.mockReturnValue(fakeTask());
+    expect(() => scheduler.startScheduler('30 6 * * *', '/tmp/config.yaml')).not.toThrow();
+    errSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+});
+
+describe('hand-typed vacation dates', () => {
+  let warnSpy: jest.SpiedFunction<typeof console.warn>;
+  beforeEach(() => {
+    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warnSpy.mockRestore());
+
+  it('ends on an end date written without leading zeros', () => {
+    const config = { vacation: [{ start: '2026-12-24', end: '2027-1-2' }] };
+    expect(scheduler.isOnVacation(config, '2027-01-02')).toBe(true);
+    expect(scheduler.isOnVacation(config, '2027-01-03')).toBe(false);
+    expect(scheduler.isOnVacation(config, '2027-06-15')).toBe(false);
+  });
+
+  it('starts on a start date written without leading zeros', () => {
+    const config = { vacation: [{ start: '2026-9-1', end: '2026-12-31' }] };
+    expect(scheduler.isOnVacation(config, '2026-12-25')).toBe(true);
+  });
+
+  it('accepts a single range written without the list dash', () => {
+    const config = {
+      vacation: { start: '2026-07-01', end: '2026-07-14' },
+    } as unknown as Parameters<typeof scheduler.isOnVacation>[0];
+    expect(scheduler.isOnVacation(config, '2026-07-05')).toBe(true);
+    expect(scheduler.isOnVacation(config, '2026-08-05')).toBe(false);
+  });
+
+  it('says so, once, when a range can never apply', () => {
+    const config = {
+      vacation: [
+        { start: '2026-12-24', end: '2026-01-02' },
+        { start: '2026-02-30', end: '2026-03-02' },
+        { start: '2026-05-01' } as { start: string; end: string },
+      ],
+    };
+    expect(scheduler.isOnVacation(config, '2026-12-26')).toBe(false);
+    expect(scheduler.isOnVacation(config, '2026-12-26')).toBe(false);
+    expect(warnSpy).toHaveBeenCalledTimes(3);
+    expect(String(warnSpy.mock.calls[0][0])).toContain('2026-01-02');
+  });
+});

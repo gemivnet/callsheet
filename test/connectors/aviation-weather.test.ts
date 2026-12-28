@@ -893,3 +893,58 @@ describe('aviation-weather connector', () => {
     });
   });
 });
+
+describe('hazards that could not be checked', () => {
+  /** Answers every endpoint, failing (400, so no retry) those whose URL contains a listed path. */
+  function mockWithFailures(failing: string[], handlers: Record<string, unknown> = {}) {
+    globalThis.fetch = jest.fn(((url: string | URL | Request) => {
+      const u = url.toString();
+      if (failing.some((f) => u.includes(f))) {
+        return Promise.resolve({ ok: false, status: 400, text: () => Promise.resolve('') });
+      }
+      const hit = Object.entries(handlers).find(([k]) => u.includes(k));
+      return Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve(hit ? JSON.stringify(hit[1]) : ''),
+      });
+    }) as typeof fetch);
+  }
+  const station = { '/stationinfo': [{ icaoId: 'KJFK', lat: 40.6, lon: -73.8, elev: 4 }] };
+  let logSpy: jest.SpiedFunction<typeof console.log>;
+  beforeEach(() => {
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => logSpy.mockRestore());
+
+  it.each([['/airsigmet'], ['/gairmet'], ['/cwa'], ['/stationinfo']])(
+    'never says there are no hazards when %s failed',
+    async (path) => {
+      mockWithFailures([path], station);
+      const { description } = await create({ enabled: true, stations: ['KJFK'] }).fetch();
+      expect(description).not.toContain('No SIGMETs/AIRMETs/CWAs near your stations');
+      expect(description).toContain('could NOT be fully checked');
+    },
+  );
+
+  it('says there are none when everything was checked', async () => {
+    mockWithFailures([], station);
+    const { description } = await create({ enabled: true, stations: ['KJFK'] }).fetch();
+    expect(description).toContain('No SIGMETs/AIRMETs/CWAs near your stations');
+    expect(description).not.toContain('could NOT be fully checked');
+  });
+
+  it('names a field with no known position, whose hazards were never compared', async () => {
+    mockWithFailures([], station);
+    const { description } = await create({ enabled: true, stations: ['KJFK', '1A1'] }).fetch();
+    expect(description).toContain('Hazards are not checked for 1A1 (position unknown)');
+  });
+
+  it('does not read a failed METAR, TAF or PIREP request as a field with no reports', async () => {
+    mockWithFailures(['/metar', '/taf', '/pirep'], station);
+    const { description, data } = await create({ enabled: true, stations: ['KJFK'] }).fetch();
+    expect(description).not.toContain('No METAR or TAF at all');
+    expect(description).not.toContain('No TAFs.');
+    expect(description).not.toContain('0 recent PIREP');
+    expect(data).not.toHaveProperty('stationsWithoutReports');
+  });
+});

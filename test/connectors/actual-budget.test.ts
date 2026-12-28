@@ -969,3 +969,94 @@ describe('actual-budget connector', () => {
     });
   });
 });
+
+describe('what counts as spending', () => {
+  beforeEach(() => resetMocks());
+
+  it('leaves out off-budget accounts, whose adjustments are not spending or income', async () => {
+    mockGetAccounts.mockResolvedValue([
+      { id: 'acct1', name: 'Checking', offbudget: false },
+      { id: 'inv', name: 'Investments', offbudget: true },
+    ]);
+    mockGetTransactions.mockImplementation((accountId) =>
+      Promise.resolve(
+        accountId === 'inv'
+          ? [
+              { id: 'i1', date: daysAgo(1), amount: -900000, payee: 'x', account: 'inv' },
+              { id: 'i2', date: daysAgo(2), amount: 700000, payee: 'x', account: 'inv' },
+            ]
+          : [
+              {
+                id: 't1',
+                date: daysAgo(5),
+                amount: -5000,
+                payee: 'pay1',
+                category: 'cat1',
+                account: 'acct1',
+              },
+            ],
+      ),
+    );
+
+    const { data } = await create(baseConfig).fetch();
+
+    expect(data.summary).toMatchObject({
+      totalSpent: 50,
+      totalIncome: 0,
+      transactionCount: 1,
+      // A market adjustment must not make a stopped bank import look fresh.
+      stale: true,
+    });
+    expect(data.spendingByCategory).toEqual([{ category: 'Groceries', total: 50 }]);
+  });
+
+  it('still reports when every account is off budget', async () => {
+    mockGetAccounts.mockResolvedValue([{ id: 'acct1', name: 'Checking', offbudget: true }]);
+    const { data } = await create(baseConfig).fetch();
+    expect(data.summary).toMatchObject({ totalSpent: 75 });
+  });
+
+  it("puts each part of a split transaction in that part's category", async () => {
+    mockGetTransactions.mockResolvedValue([
+      {
+        id: 's1',
+        date: daysAgo(1),
+        amount: -10000,
+        payee: 'pay1',
+        category: null,
+        account: 'acct1',
+        is_parent: true,
+        subtransactions: [
+          { id: 'c1', amount: -7000, category: 'cat1' },
+          { id: 'c2', amount: -4500, category: 'cat2' },
+          { id: 'c3', amount: 1500, category: 'cat2' }, // a store credit inside the receipt
+        ],
+      },
+      {
+        id: 's2',
+        date: daysAgo(2),
+        amount: -10000,
+        payee: 'pay1',
+        category: null,
+        account: 'acct1',
+        is_parent: true,
+        subtransactions: [
+          { id: 'c4', amount: -2000, category: 'cat1' },
+          { id: 'c5', amount: -8000, category: null, transfer_id: 'other' },
+        ],
+      },
+    ]);
+
+    const { data } = await create(baseConfig).fetch();
+
+    expect(data.spendingByCategory).toEqual([
+      { category: 'Groceries', total: 90 },
+      { category: 'Dining', total: 30 },
+    ]);
+    expect(data.summary).toMatchObject({ totalSpent: 120, totalIncome: 0, transactionCount: 2 });
+    expect((data.recentTransactions as object[])[0]).toMatchObject({
+      amount: -100,
+      category: 'Split: Groceries, Dining',
+    });
+  });
+});

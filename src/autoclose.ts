@@ -15,7 +15,7 @@
  * check is dropped, not trusted.
  */
 import type Anthropic from '@anthropic-ai/sdk';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AutoCloseRecommendation, CallsheetConfig } from './types.js';
 import { logUsage } from './usage.js';
@@ -297,43 +297,89 @@ export async function closeTodoistTasks(
   return closed;
 }
 
-/** Record today's closures so tomorrow's brief can report them. */
+/** The closures logged on one day; none when the log is missing or unreadable. */
+function readAutoCloseLog(logDir: string, date: string): AutoCloseRecommendation[] {
+  try {
+    const path = join(logDir, `closed_${date}.json`);
+    if (!existsSync(path)) return [];
+    const data = JSON.parse(readFileSync(path, 'utf-8')) as { closed?: AutoCloseRecommendation[] };
+    return data.closed ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Record today's closures so the next brief can report them. A second run the
+ * same day adds to the log: replacing it lost the first run's closures, which
+ * nobody had been told about yet.
+ */
 export function saveAutoCloseLog(closed: AutoCloseRecommendation[], outputDir: string): void {
   if (!closed.length) return;
   const logDir = join(outputDir, 'auto_close');
   mkdirSync(logDir, { recursive: true });
   const today = todayYmd();
+  const ids = new Set(closed.map((c) => c.task_id));
+  const earlier = readAutoCloseLog(logDir, today).filter((c) => !ids.has(c.task_id));
   writeFileSync(
     join(logDir, `closed_${today}.json`),
-    JSON.stringify({ date: today, closed }, null, 2),
+    JSON.stringify({ date: today, closed: [...earlier, ...closed] }, null, 2),
   );
 }
 
-function loadRecentAutoCloses(outputDir: string): AutoCloseRecommendation[] {
-  const logDir = join(outputDir, 'auto_close');
-  if (!existsSync(logDir)) return [];
-  const logPath = join(logDir, `closed_${shiftYmd(todayYmd(), -1)}.json`);
+/**
+ * The most recent day before `today` that has a real brief, not an error page.
+ * Yesterday when there is none.
+ */
+function lastBriefDay(outputDir: string, today: string): string {
+  let files: string[] = [];
   try {
-    if (existsSync(logPath)) {
-      const data = JSON.parse(readFileSync(logPath, 'utf-8')) as {
-        closed?: AutoCloseRecommendation[];
-      };
-      return data.closed ?? [];
-    }
+    files = readdirSync(outputDir) ?? [];
   } catch {
-    /* ignore */
+    /* falls back to yesterday */
   }
-  return [];
+  const days = files
+    .map((f) => /^callsheet_(\d{4}-\d{2}-\d{2})\.json$/.exec(f)?.[1] ?? '')
+    .filter((d) => d && d < today)
+    .sort()
+    .reverse();
+  for (const day of days) {
+    try {
+      const brief = JSON.parse(readFileSync(join(outputDir, `callsheet_${day}.json`), 'utf-8')) as {
+        subtitle?: string;
+      };
+      if (!brief.subtitle?.includes('GENERATION FAILED')) return day;
+    } catch {
+      /* unreadable, so it told nobody anything */
+    }
+  }
+  return shiftYmd(today, -1);
 }
 
-/** Prompt section telling the writer what was closed yesterday, so it can say so. */
+/**
+ * Closures no brief has reported: a run closes tasks after its own page is
+ * written, so everything from the last brief's day on is still news. Looking
+ * only at yesterday lost them whenever a day was skipped or failed.
+ */
+function loadUnreportedAutoCloses(outputDir: string): AutoCloseRecommendation[] {
+  const logDir = join(outputDir, 'auto_close');
+  if (!existsSync(logDir)) return [];
+  const today = todayYmd();
+  const out: AutoCloseRecommendation[] = [];
+  for (let day = lastBriefDay(outputDir, today); day < today; day = shiftYmd(day, 1)) {
+    out.push(...readAutoCloseLog(logDir, day));
+  }
+  return out;
+}
+
+/** Prompt section telling the writer what was closed since the last brief, so it can say so. */
 export function buildAutoCloseContext(outputDir: string): string {
-  const recent = loadRecentAutoCloses(outputDir);
+  const recent = loadUnreportedAutoCloses(outputDir);
   if (!recent.length) return '';
 
   let ctx = '\n\n## Auto-closed tasks\n\n';
   ctx +=
-    'The following tasks were automatically closed yesterday because data confirmed they were resolved. ';
+    'The following tasks were automatically closed since the last brief because data confirmed they were resolved. ';
   ctx +=
     '**You MUST mention these in the Executive Brief** so the user knows what was auto-closed and can re-open if needed:\n\n';
   for (const r of recent) {

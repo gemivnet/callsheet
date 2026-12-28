@@ -331,7 +331,10 @@ export async function fetchAll(
         calendarResult = await runConnector(calendar, timeoutMs);
         results.push(calendarResult);
       } catch (err) {
-        issues.push({ connector: 'google_calendar', error: formatUnknownError(err) });
+        // Not an issue yet: the calendar is tried again with the others below,
+        // and only that outcome counts. Recording both had the brief call the
+        // calendar missing on days the second attempt had loaded it.
+        console.log(`  google_calendar: first attempt failed (${formatUnknownError(err)})`);
       }
       effectiveConfig = withDerivedStations(withReview, calendarResult);
     }
@@ -1213,7 +1216,7 @@ export async function generateBrief(
   const coachContext = coach.enabled
     ? buildCoachContext(coach, stuck, readFreeTime(dataPayload), yesterday, people)
     : '';
-  const weekNumbers = weekly && ledger ? weekStats(ledger, todayStr) : null;
+  const weekNumbers = weekly && ledger ? weekStats(ledger, todayStr, yesterday) : null;
 
   let brief: Brief;
   let plan: TaskPlan;
@@ -1540,17 +1543,27 @@ export async function runPipeline(
   // Fetch
   console.log('Fetching data...');
   const { results, issues: connectorIssues } = await fetchAll(config);
-  const issueLines = connectorIssues.map((i) => `${i.connector}: ${i.error}`);
+  // A source that returned but lost some of its accounts or calendars. The
+  // payload already tells the writer; the status file and the alert for a
+  // failure that lasts need it too, or an expired token goes unannounced.
+  const partial = results.flatMap((r) => {
+    const errs: unknown = r.data.fetch_errors;
+    return Array.isArray(errs) && errs.length
+      ? [{ connector: r.source, error: `partly failed: ${String(errs[0])}` }]
+      : [];
+  });
+  const failing = [...connectorIssues, ...partial];
+  const issueLines = failing.map((i) => `${i.connector}: ${i.error}`);
 
   if (isScheduledTrigger(trigger)) {
     const reached = updateConnectorStreaks(
       outputDir,
       runDate,
-      connectorIssues.map((i) => i.connector),
+      failing.map((i) => i.connector),
       shiftYmd(runDate, -1),
     );
     for (const [name, streak] of Object.entries(reached)) {
-      const why = connectorIssues.find((i) => i.connector === name)?.error ?? '';
+      const why = failing.find((i) => i.connector === name)?.error ?? '';
       await notify(
         config,
         `WARN Callsheet: ${name} has failed ${streak.days} mornings running (since ${streak.since}): ${why}`,

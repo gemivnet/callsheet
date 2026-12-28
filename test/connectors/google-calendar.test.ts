@@ -873,3 +873,107 @@ describe('health appointments', () => {
     expect(result.description).toContain('`health: true`');
   });
 });
+
+describe('calendar connector: events that cross midnight, and calendars that fail', () => {
+  const today = '2026-12-31';
+  let nowSpy: jest.SpiedFunction<typeof Date.now>;
+  const realDate = Date;
+
+  beforeEach(() => {
+    setupCredsAndToken();
+    jest.useFakeTimers({ now: new Date(`${today}T10:00:00Z`), doNotFake: ['nextTick'] });
+    nowSpy = jest.spyOn(realDate, 'now');
+  });
+  afterEach(() => {
+    nowSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  /** Google's own rule: an event is returned when it overlaps [timeMin, timeMax). */
+  function serve(items: { id: string; summary: string; start: object; end: object }[]) {
+    mockEventsList.mockImplementation((args: unknown) => {
+      const { timeMin, timeMax } = args as { timeMin: string; timeMax: string };
+      const at = (t: { dateTime?: string; date?: string }) =>
+        Date.parse(t.dateTime ?? `${t.date}T00:00:00Z`);
+      return Promise.resolve({
+        data: {
+          items: items.filter(
+            (e) => at(e.end) > Date.parse(timeMin) && at(e.start) < Date.parse(timeMax),
+          ),
+        },
+      });
+    });
+  }
+
+  const config = {
+    enabled: true,
+    timezone: 'UTC',
+    lookback_days: 0,
+    accounts: [{ name: 'Alex', calendar_ids: ['primary'] }],
+  };
+
+  it('does not report an event past midnight as clashing with itself, or count it twice', async () => {
+    serve([
+      {
+        id: 'party',
+        summary: 'Party',
+        start: { dateTime: '2026-12-31T20:00:00Z' },
+        end: { dateTime: '2027-01-01T01:00:00Z' },
+      },
+      { id: 'trip', summary: 'Trip', start: { date: '2026-12-30' }, end: { date: '2027-01-03' } },
+      {
+        id: 'brunch',
+        summary: 'Brunch',
+        start: { dateTime: '2027-01-01T11:00:00Z' },
+        end: { dateTime: '2027-01-01T12:00:00Z' },
+      },
+    ]);
+
+    const { data } = await create(config).fetch();
+
+    expect(data.conflicts).toEqual([]);
+    expect((data.today as { summary: string }[]).map((e) => e.summary)).toEqual(['Trip', 'Party']);
+    expect((data.upcoming as { summary: string }[]).map((e) => e.summary)).toEqual(['Brunch']);
+    expect((data.aggregates as { by_person: unknown }).by_person).toEqual({
+      Alex: { recent: 0, today: 2, upcoming: 1 },
+    });
+  });
+
+  it('covers every day up to the one it says the lookahead reaches', async () => {
+    serve([
+      {
+        id: 'nextweek',
+        summary: 'Same day next week',
+        start: { dateTime: '2027-01-07T15:00:00Z' },
+        end: { dateTime: '2027-01-07T16:00:00Z' },
+      },
+    ]);
+    const { data } = await create(config).fetch();
+    expect((data.aggregates as { window: object }).window).toMatchObject({
+      upcoming_through: '2027-01-07',
+    });
+    expect(data.upcoming).toHaveLength(1);
+  });
+
+  it('offers no free time for a person whose calendar could not be read', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockEventsList.mockImplementation((args: unknown) =>
+      (args as { calendarId: string }).calendarId === 'sam'
+        ? Promise.reject(new Error('invalid_grant'))
+        : Promise.resolve({ data: { items: [] } }),
+    );
+    const result = await create({
+      ...config,
+      household_names: ['Alex', 'Sam', 'Jo'],
+      accounts: [
+        { name: 'Alex', calendar_ids: ['alex'] },
+        { name: 'Sam', calendar_ids: ['sam'] },
+      ],
+    }).fetch();
+
+    // Jo has no calendar of their own; their events could be on Sam's.
+    expect(Object.keys(result.data.free_time_today as object)).toEqual(['Alex']);
+    expect(result.description).toContain('Free time is unknown for Sam, Jo');
+    logSpy.mockRestore();
+  });
+});

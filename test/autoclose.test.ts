@@ -355,4 +355,50 @@ describe('auto-close log and prompt context', () => {
     writeFileSync(y, '{}');
     expect(ac.buildAutoCloseContext(dir)).toBe('');
   });
+
+  const rec = (id: string) => ({
+    task_id: id,
+    task_content: `Task ${id}`,
+    person: 'Alex',
+    reason: 'paid',
+  });
+  const day = (n: number) => shiftYmd(todayYmd(), n);
+  const put = (n: number, id: string) => {
+    mkdirSync(join(dir, 'auto_close'), { recursive: true });
+    writeFileSync(
+      join(dir, 'auto_close', `closed_${day(n)}.json`),
+      JSON.stringify({ closed: [rec(id)] }),
+    );
+  };
+  const brief = (n: number, over: object = {}) =>
+    writeFileSync(
+      join(dir, `callsheet_${day(n)}.json`),
+      JSON.stringify({ title: 'T', sections: [], ...over }),
+    );
+
+  it('reports closures in the next brief even when days were skipped in between', () => {
+    brief(-20);
+    put(-20, 'old'); // reported by the brief of day -12
+    brief(-12);
+    put(-12, 'before-vacation');
+    const ctx = ac.buildAutoCloseContext(dir);
+    expect(ctx).toContain('"Task before-vacation"');
+    expect(ctx).not.toContain('"Task old"');
+  });
+
+  it("reports them after a morning that printed an error page instead of a brief", () => {
+    brief(-2);
+    put(-2, 'unreported');
+    brief(-1, { subtitle: '⚠ GENERATION FAILED' });
+    expect(ac.buildAutoCloseContext(dir)).toContain('"Task unreported"');
+  });
+
+  it("keeps the morning's closures when a second run the same day closes more", () => {
+    ac.saveAutoCloseLog([rec('a')], dir);
+    ac.saveAutoCloseLog([rec('b')], dir);
+    const saved = JSON.parse(
+      readFileSync(join(dir, 'auto_close', `closed_${todayYmd()}.json`), 'utf-8'),
+    ) as { closed: { task_id: string }[] };
+    expect(saved.closed.map((c) => c.task_id)).toEqual(['a', 'b']);
+  });
 });

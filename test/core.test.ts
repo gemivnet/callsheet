@@ -3178,3 +3178,85 @@ describe('runPipeline', () => {
     consoleSpy.mockRestore();
   });
 });
+
+describe('a calendar that fails once, or in part', () => {
+  const result = (source: string, data: Record<string, unknown> = {}): ConnectorResult => ({
+    source,
+    description: source,
+    data,
+    priorityHint: 'normal',
+  });
+  let logSpy: jest.SpiedFunction<typeof console.log>;
+  beforeEach(() => {
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => logSpy.mockRestore());
+
+  it('is not called failed when the second attempt loaded it', async () => {
+    const fetchCalendar = jest
+      .fn<() => Promise<ConnectorResult>>()
+      .mockRejectedValueOnce(new Error('socket hang up'))
+      .mockResolvedValue(result('google_calendar'));
+    mockLoadConnectors.mockReturnValue({
+      connectors: [{ name: 'google_calendar', description: 'c', fetch: fetchCalendar }],
+      initErrors: [],
+    });
+    const config: CallsheetConfig = {
+      connectors: { google_calendar: { enabled: true }, aviation_weather: { enabled: true } },
+    };
+
+    const once = await core.fetchAll(config);
+    expect(once.results.map((r) => r.source)).toEqual(['google_calendar']);
+    expect(once.issues).toEqual([]);
+
+    fetchCalendar.mockReset();
+    fetchCalendar.mockRejectedValue(new Error('invalid_grant'));
+    const twice = await core.fetchAll(config);
+    expect(twice.issues).toEqual([{ connector: 'google_calendar', error: 'invalid_grant' }]);
+  });
+
+  it('alerts when part of it has failed two scheduled mornings running', async () => {
+    mockLoadConnectors.mockReturnValue({
+      connectors: [
+        {
+          name: 'google_calendar',
+          description: 'c',
+          fetch: jest
+            .fn<() => Promise<ConnectorResult>>()
+            .mockResolvedValue(
+              result('google_calendar', { today: [], fetch_errors: ['Sam/primary: invalid_grant'] }),
+            ),
+        },
+      ],
+      initErrors: [],
+    });
+    const yesterday = shiftYmd(todayYmd(), -1);
+    mockExistsSync.mockImplementation((p: unknown) => String(p).endsWith('status.json'));
+    mockReadFileSync.mockImplementation((p: unknown) => {
+      if (String(p).includes('system.md')) return 'System prompt.';
+      return JSON.stringify({
+        connectorStreaks: { google_calendar: { since: yesterday, last: yesterday, days: 1 } },
+      });
+    });
+    mockReaddirSync.mockReturnValue([]);
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    mockMessagesCreate.mockReset();
+    mockMessagesCreate.mockRejectedValue(Object.assign(new Error('bad request'), { status: 400 }));
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = jest.fn<AsyncFn>().mockResolvedValue({ ok: true, status: 200 });
+    (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+    try {
+      await core.runPipeline(
+        { output_dir: '/tmp/output', notify_webhook: 'http://relay.invalid/house' },
+        { trigger: 'scheduled' },
+      );
+      const messages = fetchSpy.mock.calls.map((c) => String((c[1] as { body?: string })?.body));
+      expect(messages.join('\n')).toContain('google_calendar has failed 2 mornings running');
+      expect(messages.join('\n')).toContain('Sam/primary: invalid_grant');
+    } finally {
+      delete (globalThis as { fetch?: unknown }).fetch;
+      mockMessagesCreate.mockReset();
+      errSpy.mockRestore();
+    }
+  });
+});

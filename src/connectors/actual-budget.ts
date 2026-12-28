@@ -140,11 +140,20 @@ export function create(config: ConnectorConfig): Connector {
         let latestDate: string | undefined;
         let transfersExcluded = 0;
         const allTransactions: Record<string, unknown>[] = [];
-        const previousPeriodTransactions: Record<string, unknown>[] = [];
-        for (const account of accounts) {
-          const acct = account as { id: string; name: string; closed?: boolean };
-          if (acct.closed) continue;
+        // Spending by category, for this period and the one before it.
+        const categoryTotals = new Map<string, number>();
+        const previousCategoryTotals = new Map<string, number>();
+        const categoryName = (id: string | null | undefined) =>
+          categoryMap.get(id ?? '') ?? id ?? 'Uncategorized';
 
+        const open = (
+          accounts as { id: string; name: string; closed?: boolean; offbudget?: boolean }[]
+        ).filter((a) => !a.closed);
+        // Off-budget accounts hold investments, loans and assets. Their entries
+        // are balance adjustments, and a market swing read as a week's spending.
+        // A household with nothing on budget still gets what it has.
+        const onBudget = open.filter((a) => !a.offbudget);
+        for (const acct of onBudget.length ? onBudget : open) {
           const txns = await api.getTransactions(acct.id, fmt(trendStartDate), fmt(endDate));
 
           for (const t of txns as {
@@ -156,6 +165,11 @@ export function create(config: ConnectorConfig): Connector {
             notes: string;
             account: string;
             transfer_id?: string | null;
+            subtransactions?: {
+              amount: number;
+              category?: string | null;
+              transfer_id?: string | null;
+            }[];
           }[]) {
             if (!latestDate || t.date > latestDate) latestDate = t.date;
             // A transfer between the household's own accounts is not spending
@@ -165,45 +179,43 @@ export function create(config: ConnectorConfig): Connector {
               transfersExcluded++;
               continue;
             }
+            // A split's own category is empty; the categories are on its parts.
+            // Read from the parent, a whole itemised receipt was "Uncategorized".
+            const split = t.subtransactions ?? [];
+            const parts = split.length ? split.filter((p) => !p.transfer_id) : [t];
+            transfersExcluded += split.length ? split.length - parts.length : 0;
+            if (!parts.length) continue;
+            const amount = api.utils.integerToAmount(parts.reduce((n, p) => n + p.amount, 0));
+            const names = [...new Set(parts.map((p) => categoryName(p.category)))];
             const txn = {
               date: t.date,
-              amount: api.utils.integerToAmount(t.amount),
+              amount,
               payee: payeeMap.get(t.payee) ?? t.payee ?? '',
-              category: categoryMap.get(t.category) ?? t.category ?? 'Uncategorized',
+              category: split.length ? `Split: ${names.join(', ')}` : names[0],
               account: accountMap.get(t.account) ?? acct.name,
               notes: t.notes ?? '',
             };
             // Bucket into current vs previous period for trend computation
+            let totals: Map<string, number>;
             if (t.date >= fmt(startDate)) {
               allTransactions.push(txn);
+              totals = categoryTotals;
             } else if (t.date >= fmt(trendStartDate) && t.date < fmt(previousWindowEnd)) {
-              previousPeriodTransactions.push(txn);
+              totals = previousCategoryTotals;
+            } else {
+              continue;
+            }
+            if (amount >= 0) continue; // income or a refund, not spending
+            for (const p of parts) {
+              const cat = categoryName(p.category);
+              // Minus, not Math.abs: a credit inside a receipt lowers its category.
+              totals.set(cat, (totals.get(cat) ?? 0) - api.utils.integerToAmount(p.amount));
             }
           }
         }
 
         // Sort by date descending
         allTransactions.sort((a, b) => (b.date as string).localeCompare(a.date as string));
-
-        // Compute spending summary by category (current period only)
-        const categoryTotals = new Map<string, number>();
-        for (const t of allTransactions) {
-          const amt = t.amount as number;
-          if (amt < 0) {
-            const cat = t.category as string;
-            categoryTotals.set(cat, (categoryTotals.get(cat) ?? 0) + Math.abs(amt));
-          }
-        }
-
-        // Compute previous-period spending by category for week-over-week trends
-        const previousCategoryTotals = new Map<string, number>();
-        for (const t of previousPeriodTransactions) {
-          const amt = t.amount as number;
-          if (amt < 0) {
-            const cat = t.category as string;
-            previousCategoryTotals.set(cat, (previousCategoryTotals.get(cat) ?? 0) + Math.abs(amt));
-          }
-        }
 
         // Build week-over-week comparison: union of categories from both periods,
         // sorted by absolute dollar change descending. Capped to top 8 movers.

@@ -1,6 +1,6 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { loadConfig, runPipeline } from './core.js';
-import type { CallsheetConfig } from './types.js';
+import type { CallsheetConfig, VacationRange } from './types.js';
 import { readStatus, scheduledRunExists, type RunTrigger } from './status.js';
 import { todayYmd } from './dates.js';
 
@@ -42,18 +42,60 @@ export function todayInTz(): string {
   }).format(new Date());
 }
 
+/** Vacation entries already complained about, so a status poll does not repeat it. */
+const warnedVacation = new Set<string>();
+
+/**
+ * A hand-typed date as zero-padded YYYY-MM-DD, or null when it is not a real
+ * date. Ranges are compared as strings, which is only correct when padded: an
+ * `end` of "2027-1-2" sorted after every date until October and silently
+ * stopped the brief for nine months.
+ */
+function paddedYmd(value: unknown): string | null {
+  const m = typeof value === 'string' ? /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(value) : null;
+  if (!m) return null;
+  const ymd = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  const date = new Date(`${ymd}T00:00:00Z`);
+  // Rejects the 30th of February, which Date would roll into March.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(ymd) ? ymd : null;
+}
+
+/**
+ * The usable vacation ranges from config. One range written without the list
+ * dash is accepted. An entry that can never apply (a missing or impossible
+ * date, or an end before its start, easily typed across New Year) is skipped
+ * and logged, since the household believes the brief is off.
+ */
+function vacationRanges(config: CallsheetConfig): VacationRange[] {
+  const raw: unknown = config.vacation;
+  if (!raw) return [];
+  const out: VacationRange[] = [];
+  for (const entry of (Array.isArray(raw) ? raw : [raw]) as (Partial<VacationRange> | null)[]) {
+    const start = paddedYmd(entry?.start);
+    const end = paddedYmd(entry?.end);
+    if (start && end && start <= end) {
+      out.push({ start, end });
+      continue;
+    }
+    const shown = JSON.stringify(entry);
+    if (!warnedVacation.has(shown)) {
+      warnedVacation.add(shown);
+      console.warn(
+        `[scheduler] Ignoring vacation entry ${shown}: it needs a start and an end date ` +
+          '(YYYY-MM-DD), with the end on or after the start.',
+      );
+    }
+  }
+  return out;
+}
+
 /**
  * Returns true if `today` (YYYY-MM-DD) falls within any configured vacation
  * range. Ranges are inclusive on both ends. Pass `today` for testability;
  * defaults to today in the configured TZ.
  */
 export function isOnVacation(config: CallsheetConfig, today: string = todayInTz()): boolean {
-  const ranges = config.vacation;
-  if (!ranges || ranges.length === 0) return false;
-  return ranges.some((r) => {
-    if (!r?.start || !r?.end) return false;
-    return today >= r.start && today <= r.end;
-  });
+  return vacationRanges(config).some((r) => today >= r.start && today <= r.end);
 }
 
 /** Catch-up window in hours, from CATCHUP_HOURS or the default. */
@@ -159,7 +201,13 @@ export async function catchUpIfDue(
 
   const date = todayYmd(config.timezone, occurrence);
   if (isOnVacation(config, date)) return false;
-  if (scheduledRunExists(readStatus(config.output_dir ?? 'output'), date)) return false;
+  const status = readStatus(config.output_dir ?? 'output');
+  if (scheduledRunExists(status, date)) return false;
+  // A run records the date it ran on. An evening run caught up after midnight
+  // is therefore filed under the next day, and by date alone it looked missed
+  // at every check, printing again every fifteen minutes.
+  const ranAt = Date.parse(status.lastScheduled?.startedAt ?? '');
+  if (ranAt >= occurrence.getTime()) return false;
 
   console.log(
     `[scheduler] No brief yet for the run scheduled at ${occurrence.toISOString()} — catching up.`,
@@ -190,6 +238,15 @@ export function expectedRunDate(config: CallsheetConfig, now: Date = new Date())
 export function startScheduler(schedule: string, configPath: string): ScheduledTask {
   if (!cron.validate(schedule)) {
     throw new Error(`Invalid cron expression: ${schedule}`);
+  }
+
+  // Reading the config adopts the household's `timezone` for the process, and
+  // cron fixes its zone when the task is created. Scheduling first left the
+  // brief firing in the container's zone (UTC by default), hours off.
+  try {
+    loadConfig(configPath);
+  } catch (e) {
+    console.error(`[scheduler] Could not read the config for its timezone: ${e}`);
   }
 
   console.log(`[scheduler] Scheduled brief generation: ${schedule}`);

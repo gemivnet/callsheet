@@ -536,13 +536,18 @@ export function create(config: ConnectorConfig): Connector {
       const today = zonedDayStart(today_ymd, tz);
       const tomorrow = zonedDayStart(shiftYmd(today_ymd, 1), tz);
       const todayEnd = new Date(tomorrow.getTime() - 1);
-      const lookaheadEnd = zonedDayStart(shiftYmd(today_ymd, lookahead), tz);
+      // The start of the day after the last one covered. Ending at the start of
+      // that last day dropped its events from a window that claimed to hold it.
+      const lookaheadEnd = zonedDayStart(shiftYmd(today_ymd, lookahead + 1), tz);
       const lookbackStart = zonedDayStart(shiftYmd(today_ymd, -lookback), tz);
 
       const allTodayEvents: TaggedEvent[] = [];
       const allUpcomingEvents: TaggedEvent[] = [];
       const allRecentEvents: TaggedEvent[] = [];
       const fetchErrors: string[] = [];
+      // Whose events for today are incomplete, so nobody is called free on the
+      // strength of a calendar that did not load.
+      const unreadToday = new Set<string>();
 
       const tag = (events: CalendarEvent[], person?: string): TaggedEvent[] =>
         events.map((e) => ({ ...e, people: person ? [person] : undefined }));
@@ -571,6 +576,7 @@ export function create(config: ConnectorConfig): Connector {
             credsFile,
           );
 
+          if (todayEvents.errors.length) unreadToday.add(acct.name);
           allTodayEvents.push(...tag(todayEvents.events, acct.name));
           allUpcomingEvents.push(...tag(upcomingEvents.events, acct.name));
           fetchErrors.push(
@@ -612,6 +618,7 @@ export function create(config: ConnectorConfig): Connector {
           lookaheadEnd,
           credsFile,
         );
+        if (todayEvents.errors.length) householdNames.forEach((n) => unreadToday.add(n));
         allTodayEvents.push(...tag(todayEvents.events));
         allUpcomingEvents.push(...tag(upcomingEvents.events));
         fetchErrors.push(...todayEvents.errors, ...upcomingEvents.errors);
@@ -667,7 +674,13 @@ export function create(config: ConnectorConfig): Connector {
       const simplify = (e: TaggedEvent) =>
         simplifyEvent(e, tz, today_ymd, householdNames, privatePatterns);
       const todayEvents = keep(mergeAndSort(allTodayEvents)).map(simplify);
-      const upcomingEvents = keep(mergeAndSort(allUpcomingEvents)).map(simplify);
+      // Google returns an event for every window it overlaps, so one running past
+      // midnight comes back in both. Listed twice it was counted twice and
+      // reported as clashing with itself.
+      const todayIds = new Set(allTodayEvents.map((e) => e.id));
+      const upcomingEvents = keep(
+        mergeAndSort(allUpcomingEvents.filter((e) => !todayIds.has(e.id))),
+      ).map(simplify);
       const recentEvents = keep(mergeAndSort(allRecentEvents)).map(simplify);
 
       const slots: TimedSlot[] = [...todayEvents, ...upcomingEvents]
@@ -683,7 +696,14 @@ export function create(config: ConnectorConfig): Connector {
         }));
       const conflicts = findConflicts(slots);
       const dayStart = zonedDayStart(today_ymd, tz).getTime();
-      const roster = [...new Set([...(accounts ?? []).map((a) => a.name), ...householdNames])];
+      const accountNames = (accounts ?? []).map((a) => a.name);
+      const everyone = [...new Set([...accountNames, ...householdNames])];
+      // Someone without a calendar of their own has events on the others', so
+      // any one of those failing leaves their day unknown too.
+      const freeUnknown = everyone.filter(
+        (n) => unreadToday.has(n) || (unreadToday.size > 0 && !accountNames.includes(n)),
+      );
+      const roster = everyone.filter((n) => !freeUnknown.includes(n));
       // Count from now when the brief is written after the day has begun (a
       // dashboard regeneration in the afternoon), rounded up to the quarter
       // hour, so no stretch that has already passed is offered for a task.
@@ -746,6 +766,9 @@ export function create(config: ConnectorConfig): Connector {
           "only those, and never treat two different people's events as a clash. " +
           "`free_time_today` lists each person's open stretches today, for suggesting when a task " +
           'fits. ' +
+          (freeUnknown.length
+            ? `Free time is unknown for ${freeUnknown.join(', ')} (a calendar failed to load) — never suggest a time for them or call them free. `
+            : '') +
           `An event with \`health: true\` is a health appointment, renamed "${PRIVATE_TITLE}" with ` +
           'its place and notes removed: print it as "Appointment" with the person and time, and never ' +
           'guess what it is. ' +

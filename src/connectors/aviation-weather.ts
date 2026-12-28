@@ -787,23 +787,54 @@ export function create(config: ConnectorConfig): Connector {
         .join('; ');
       // Fields with no reporting of their own. The brief should say so rather
       // than quietly using another field's weather for them.
+      // Only a request that worked can show that: after a failed one, every field
+      // looks like this.
+      const failed = (product: string) => unavailable.some((u) => u.startsWith(product));
+      const metarFailed = failed('METAR');
+      const tafFailed = failed('TAF');
       const silent = stations.filter(
-        (s) => !metarData.some((m) => m.station === s) && !tafData.some((t) => t.station === s),
+        (s) =>
+          !metarFailed &&
+          !tafFailed &&
+          !metarData.some((m) => m.station === s) &&
+          !tafData.some((t) => t.station === s),
       );
       const tafless = stations.filter(
-        (s) => metarData.some((m) => m.station === s) && !tafData.some((t) => t.station === s),
+        (s) =>
+          !tafFailed &&
+          metarData.some((m) => m.station === s) &&
+          !tafData.some((t) => t.station === s),
       );
 
       const hazardCount = airSigmetReports.length + gAirmetReports.length + cwaReports.length;
-      const hazardNote = hazardCount
-        ? `${hazardCount} hazard advisory(ies) intersect your stations.`
-        : 'No SIGMETs/AIRMETs/CWAs near your stations.';
+      // Advisories are matched by position, so "none near you" needs all of them
+      // to have loaded and the field to be placed. An all-clear nobody checked
+      // is the worst thing this section could print.
+      const hazardGaps = ['AIRSIGMET', 'G-AIRMET', 'CWA', 'stationinfo'].filter(failed);
+      const placed = stations.filter((s) => stationInfo.some((i) => i.icaoId === s));
+      const unplaced = stations.filter((s) => !placed.includes(s));
+      const hazardSummary = [
+        hazardCount ? `${hazardCount} hazard advisory(ies) intersect your stations.` : '',
+        hazardGaps.length
+          ? `Hazard advisories could NOT be fully checked (${hazardGaps.join(', ')} unavailable) — never say there are none.`
+          : '',
+        !hazardCount && !hazardGaps.length && placed.length
+          ? `No SIGMETs/AIRMETs/CWAs near ${unplaced.length ? placed.join(', ') : 'your stations'}.`
+          : '',
+        // Permanent for a field the service does not know, so not a daily warning.
+        !hazardGaps.length && unplaced.length
+          ? `Hazards are not checked for ${unplaced.join(', ')} (position unknown) — mention that only if someone flies there, and never call it clear.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       return {
         source: 'aviation_weather',
         description:
-          `Aviation weather for ${stationStr}. Current: ${current || 'no observations'}. ` +
-          (tafSummary ? `${tafSummary}. ` : 'No TAFs. ') +
+          `Aviation weather for ${stationStr}. Current: ${current || (metarFailed ? 'not available' : 'no observations')}. ` +
+          (tafSummary ? `${tafSummary}. ` : '') +
+          (tafSummary || tafFailed ? '' : 'No TAFs. ') +
           (silent.length
             ? `No METAR or TAF at all for ${silent.join(', ')} — say so if someone flies there; never borrow another field's weather without naming the field. `
             : '') +
@@ -813,7 +844,10 @@ export function create(config: ConnectorConfig): Connector {
           (unavailable.length
             ? `UNAVAILABLE this run (not "nothing to report"): ${unavailable.join('; ')}. `
             : '') +
-          `${hazardNote} ${pireps.length} recent PIREP(s) within ${pirepRadius}nm of ${pirepStation ?? 'the first station'}. ` +
+          `${hazardSummary} ` +
+          (failed('PIREP')
+            ? ''
+            : `${pireps.length} recent PIREP(s) within ${pirepRadius}nm of ${pirepStation ?? 'the first station'}. `) +
           'Flight categories follow FAA thresholds (ceiling = lowest BKN/OVC/VV base; MVFR at or below 3000 ft or 5 SM). ' +
           "A period's `categoryBasis` says which elements it rests on; a missing category means unknown — never assume VFR. " +
           'Wind speeds here are knots. A TAF only covers its valid hours — never quote it for a time outside them. ' +

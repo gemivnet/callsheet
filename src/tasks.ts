@@ -82,6 +82,10 @@ export interface PersonTasks {
   person: string;
   open: (CoachTask & { bucket: 'today' | 'inbox' | 'upcoming' | 'backlog' })[];
   completedIds: string[];
+  /** True when recently completed tasks could not be fetched: an empty list proves nothing. */
+  completedUnknown?: boolean;
+  /** Names of open tasks due after the coming week, kept only to avoid capturing them again. */
+  later?: string[];
 }
 
 /** Each person's open and recently completed tasks, from the run's payload. */
@@ -105,7 +109,16 @@ export function readTodoist(dataPayload: string): PersonTasks[] {
       const completedIds = ((a.recently_completed as { id?: string }[] | undefined) ?? [])
         .map((c) => c.id)
         .filter((id): id is string => typeof id === 'string');
-      return { person: typeof a.person === 'string' ? a.person : '', open, completedIds };
+      const later = ((a.later as { content?: unknown }[] | undefined) ?? [])
+        .map((t) => t?.content)
+        .filter((c): c is string => typeof c === 'string');
+      return {
+        person: typeof a.person === 'string' ? a.person : '',
+        open,
+        completedIds,
+        ...(a.completedError ? { completedUnknown: true } : {}),
+        ...(later.length ? { later } : {}),
+      };
     });
   } catch {
     return [];
@@ -279,7 +292,11 @@ export interface YesterdayResult {
   byPerson: Record<string, { picked: number; done: number }>;
 }
 
-/** How yesterday's focus picks fared: done when they appear in recently completed. */
+/**
+ * How yesterday's focus picks fared: done when they appear in recently
+ * completed. People whose completed tasks are not known this morning are left
+ * out, so an outage is never printed as a day on which they did nothing.
+ */
 export function yesterdayResults(
   outputDir: string,
   people: PersonTasks[],
@@ -295,8 +312,10 @@ export function yesterdayResults(
   }
   if (!record.picks?.length) return null;
   const completed = new Set(people.flatMap((p) => p.completedIds));
+  const known = new Set(people.filter((p) => !p.completedUnknown).map((p) => p.person));
   const result: YesterdayResult = { picked: 0, done: 0, byPerson: {} };
   for (const pick of record.picks) {
+    if (!known.has(pick.person)) continue;
     const row = (result.byPerson[pick.person] ??= { picked: 0, done: 0 });
     row.picked++;
     result.picked++;
@@ -305,7 +324,7 @@ export function yesterdayResults(
       result.done++;
     }
   }
-  return result;
+  return result.picked ? result : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +439,14 @@ export function buildCoachContext(
   for (const [person, windows] of Object.entries(freeTime)) {
     ctx += `- ${person}: ${windows.length ? windows.join(', ') : 'no free stretch'}\n`;
   }
-  if (!Object.keys(freeTime).length) ctx += '- (no calendar data)\n';
+  if (!Object.keys(freeTime).length) {
+    ctx += '- (no calendar data)\n';
+  } else {
+    for (const { person } of people) {
+      if (person in freeTime) continue;
+      ctx += `- ${person}: unknown (no calendar data) — leave \`when\` empty\n`;
+    }
+  }
 
   ctx += '\nStuck tasks (candidates for `decide`):\n';
   for (const s of stuck) ctx += `- [${s.task_id}] ${s.person}: "${s.content}" — ${s.reason}\n`;
@@ -535,15 +561,23 @@ export function captureKey(person: string, content: string): string {
 }
 
 /** True when an open task already says much the same thing. */
-function alreadyATask(content: string, open: CoachTask[]): boolean {
+function alreadyATask(content: string, open: string[]): boolean {
   const words = taskWords(content);
   if (!words.size) return true;
   return open.some((t) => {
-    const other = taskWords(t.content);
+    const other = taskWords(t);
     let shared = 0;
     for (const w of words) if (other.has(w)) shared++;
     return shared / words.size >= 0.6;
   });
+}
+
+const FILLER = new Set(['the', 'and', 'for', 'with']);
+
+/** Stricter, for tasks weeks away: every word of the capture, or "Pay gas bill" hides "Pay water bill". */
+function sameTask(content: string, later: string[]): boolean {
+  const words = [...taskWords(content)].filter((w) => !FILLER.has(w));
+  return words.length > 0 && later.some((t) => words.every((w) => taskWords(t).has(w)));
 }
 
 export interface TodoistActionResult {
@@ -553,10 +587,23 @@ export interface TodoistActionResult {
   errors: string[];
 }
 
+/**
+ * Whether a failed "create task" may be sent again. Todoist has no idempotency
+ * key for it, so after a timeout or a gateway error the task may already
+ * exist and a retry adds a second copy. Only a refusal for rate, or a request
+ * that never reached Todoist, is certain to have created nothing.
+ */
+function createNeverHappened(err: unknown): boolean {
+  if (err instanceof HttpError) return err.status === 429;
+  const code = (err as { cause?: { code?: string } } | null)?.cause?.code ?? '';
+  return ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(code);
+}
+
 async function todoistPost(
   token: string,
   path: string,
   body: Record<string, unknown>,
+  shouldRetry?: (err: unknown) => boolean,
 ): Promise<Record<string, unknown>> {
   return retry(
     async () => {
@@ -570,7 +617,7 @@ async function todoistPost(
       const text = await resp.text();
       return text ? (JSON.parse(text) as Record<string, unknown>) : {};
     },
-    { retries: 2, baseDelayMs: 500 },
+    { retries: 2, baseDelayMs: 500, shouldRetry },
   );
 }
 
@@ -602,12 +649,13 @@ export async function applyPlan(
   if (settings.capture) {
     for (const c of plan.capture) {
       const key = captureKey(c.person, c.content);
-      const open = people.find((p) => p.person === c.person)?.open ?? [];
+      const theirs = people.find((p) => p.person === c.person);
+      const open = theirs?.open.map((t) => t.content) ?? [];
       if (known.has(key)) {
         result.skipped.push({ what: c.content, why: 'captured before' });
         continue;
       }
-      if (alreadyATask(c.content, open)) {
+      if (alreadyATask(c.content, open) || sameTask(c.content, theirs?.later ?? [])) {
         result.skipped.push({ what: c.content, why: 'already a task' });
         continue;
       }
@@ -617,12 +665,17 @@ export async function applyPlan(
         continue;
       }
       try {
-        const created = await todoistPost(token, 'tasks', {
-          content: c.content,
-          description: `Added by callsheet on ${today} — from: ${c.source}`,
-          labels: [settings.captureLabel],
-          ...(c.due_date ? { due_date: c.due_date } : {}),
-        });
+        const created = await todoistPost(
+          token,
+          'tasks',
+          {
+            content: c.content,
+            description: `Added by callsheet on ${today} — from: ${c.source}`,
+            labels: [settings.captureLabel],
+            ...(c.due_date ? { due_date: c.due_date } : {}),
+          },
+          createNeverHappened,
+        );
         const taskId = typeof created.id === 'string' ? created.id : undefined;
         result.added.push({ ...c, taskId });
         ledger.captured.push({ key, date: today, person: c.person, content: c.content, taskId });
@@ -695,21 +748,44 @@ export function recordDay(
     focusDone: 0,
     captured: added,
   };
-  const days = [...ledger.days.filter((d) => d.date !== today), summary]
+  // Without task data there are no numbers, and "0 open" would reach the weekly
+  // review as everything having been finished.
+  const days = (
+    people.length ? [...ledger.days.filter((d) => d.date !== today), summary] : ledger.days
+  )
     .map((d) =>
-      yesterday && d.date === shiftYmd(today, -1) ? { ...d, focusDone: yesterday.done } : d,
+      d.date === shiftYmd(today, -1)
+        ? { ...d, focusPicked: yesterday?.picked ?? 0, focusDone: yesterday?.done ?? 0 }
+        : d,
     )
     .slice(-60);
   return { ...ledger, tasks, days };
 }
 
-/** The last seven days of coach numbers, for the weekly review. */
-export function weekStats(ledger: Ledger, today: string): string | null {
+/**
+ * The last seven days of coach numbers, for the weekly review. `yesterday` is
+ * passed in because its result reaches the ledger only at the end of the run:
+ * read from there, the last day of the week always counted as nothing done.
+ */
+export function weekStats(
+  ledger: Ledger,
+  today: string,
+  yesterday?: YesterdayResult | null,
+): string | null {
   const from = shiftYmd(today, -7);
   const week = ledger.days.filter((d) => d.date >= from && d.date < today);
   if (!week.length) return null;
-  const picked = week.reduce((n, d) => n + d.focusPicked, 0);
-  const done = week.reduce((n, d) => n + d.focusDone, 0);
+  // Null means its results are not known, so its picks are not counted either.
+  const lastDay = shiftYmd(today, -1);
+  const fromYesterday = (d: DaySummary) => yesterday !== undefined && d.date === lastDay;
+  const picked = week.reduce(
+    (n, d) => n + (fromYesterday(d) ? (yesterday?.picked ?? 0) : d.focusPicked),
+    0,
+  );
+  const done = week.reduce(
+    (n, d) => n + (fromYesterday(d) ? (yesterday?.done ?? 0) : d.focusDone),
+    0,
+  );
   const captured = week.reduce((n, d) => n + d.captured, 0);
   const first = week[0];
   const last = week[week.length - 1];

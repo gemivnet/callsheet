@@ -747,3 +747,186 @@ describe('renderPlan', () => {
     expect(existsSync(join(dir, 'tasks'))).toBe(false);
   });
 });
+
+describe('results that are not known', () => {
+  /** Yesterday both people had one focus pick. */
+  function saveYesterday() {
+    mkdirSync(join(dir, 'tasks'), { recursive: true });
+    writeFileSync(
+      join(dir, 'tasks', `focus_${shiftYmd(TODAY, -1)}.json`),
+      JSON.stringify({
+        date: shiftYmd(TODAY, -1),
+        picks: [
+          { person: 'Alex', task_id: 'done-1', content: 'a' },
+          { person: 'Sam', task_id: 'sam-1', content: 'b' },
+        ],
+      }),
+    );
+  }
+  const read = (accounts: object[]) =>
+    tasks.readTodoist(JSON.stringify([{ source: 'todoist', data: { accounts } }]));
+
+  it('does not score a person whose completed tasks could not be fetched as having done nothing', () => {
+    saveYesterday();
+    const people = read([
+      { person: 'Alex', recently_completed: [{ id: 'done-1' }] },
+      { person: 'Sam', recently_completed: [], completedError: 'Todoist completed: 503' },
+    ]);
+    expect(tasks.yesterdayResults(dir, people, TODAY)).toEqual({
+      picked: 1,
+      done: 1,
+      byPerson: { Alex: { picked: 1, done: 1 } },
+    });
+  });
+
+  it('has no result at all when Todoist could not be read', () => {
+    saveYesterday();
+    expect(tasks.yesterdayResults(dir, [], TODAY)).toBeNull();
+  });
+
+  it('does not record a day without task data as a day with no open tasks', () => {
+    const ledger = tasks.recordDay(
+      dir,
+      { tasks: {}, captured: [], days: [] },
+      tasks.EMPTY_PLAN,
+      [],
+      TODAY,
+      null,
+      0,
+    );
+    expect(ledger.days).toEqual([]);
+  });
+
+  it('leaves picks with unknown results out of the weekly numbers', () => {
+    const row = { open: 5, overdue: 1, captured: 0 };
+    const ledger = {
+      tasks: {},
+      captured: [],
+      days: [
+        { ...row, date: shiftYmd(TODAY, -2), focusPicked: 2, focusDone: 1 },
+        { ...row, date: shiftYmd(TODAY, -1), focusPicked: 2, focusDone: 0 },
+      ],
+    };
+    expect(tasks.weekStats(ledger, TODAY, null)).toContain('1 of 2 focus picks done');
+  });
+
+  it("keeps the day's row when a second run that day has no task data", () => {
+    const row = {
+      date: TODAY,
+      open: 5,
+      overdue: 1,
+      focusPicked: 3,
+      focusDone: 0,
+      captured: 0,
+    };
+    const ledger = tasks.recordDay(
+      dir,
+      { tasks: {}, captured: [], days: [row] },
+      tasks.EMPTY_PLAN,
+      [],
+      TODAY,
+      null,
+      0,
+    );
+    expect(ledger.days).toEqual([row]);
+  });
+
+  it("counts yesterday's finished picks in the weekly numbers", () => {
+    const day = (date: string, focusDone: number) => ({
+      date,
+      open: 5,
+      overdue: 1,
+      focusPicked: 3,
+      focusDone,
+      captured: 0,
+    });
+    // Yesterday's row still says 0: its result is only written back later in the run.
+    const ledger = {
+      tasks: {},
+      captured: [],
+      days: [day(shiftYmd(TODAY, -2), 1), day(shiftYmd(TODAY, -1), 0)],
+    };
+    expect(tasks.weekStats(ledger, TODAY, { picked: 3, done: 2, byPerson: {} })).toContain(
+      '3 of 6 focus picks done',
+    );
+  });
+});
+
+describe('captures are not added twice', () => {
+  const capture = {
+    focus: [],
+    decide: [],
+    capture: [{ person: 'Alex', content: 'Pay the water bill', source: 'Water bill' }],
+    capture_prompts: [],
+  };
+  const config: CallsheetConfig = {
+    connectors: { todoist: { accounts: [{ name: 'Alex', token_env: 'TEST_TD_ALEX' }] } },
+  };
+  const empty = () => ({ tasks: {}, captured: [], days: [] });
+
+  it('skips one that is already a task due later than the coming week', async () => {
+    process.env.TEST_TD_ALEX = 'tok-a';
+    const fetchMock = jest.fn(() =>
+      Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"id":"new"}') }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const people = tasks.readTodoist(
+      JSON.stringify([
+        {
+          source: 'todoist',
+          data: {
+            accounts: [
+              { person: 'Alex', later: [{ content: 'Pay water bill', dueDate: '2026-11-05' }] },
+            ],
+          },
+        },
+      ]),
+    );
+    const out = await tasks.applyPlan(capture, people, config, settings(), empty(), TODAY);
+    expect(out.skipped).toEqual([{ what: 'Pay the water bill', why: 'already a task' }]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('still adds one that only resembles a task due later', async () => {
+    process.env.TEST_TD_ALEX = 'tok-a';
+    globalThis.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"id":"new"}') }),
+    ) as unknown as typeof fetch;
+    const people = [{ person: 'Alex', open: [], completedIds: [], later: ['Pay gas bill'] }];
+    const out = await tasks.applyPlan(capture, people, config, settings(), empty(), TODAY);
+    expect(out.added).toHaveLength(1);
+  });
+
+  it.each([
+    ['a timeout', () => Promise.reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))],
+    ['a 502', () => Promise.resolve({ ok: false, status: 502, text: () => Promise.resolve('') })],
+  ])('does not send the task again after %s, which may have created it', async (_n, reply) => {
+    process.env.TEST_TD_ALEX = 'tok-a';
+    const fetchMock = jest.fn(reply);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const people = [{ person: 'Alex', open: [], completedIds: [] }];
+    const out = await tasks.applyPlan(capture, people, config, settings(), empty(), TODAY);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(out.errors).toHaveLength(1);
+  });
+
+  it('does send it again when Todoist refused it for rate', async () => {
+    process.env.TEST_TD_ALEX = 'tok-a';
+    const fetchMock = jest
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce({ ok: false, status: 429, text: () => Promise.resolve('') })
+      .mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve('{"id":"new"}') });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const people = [{ person: 'Alex', open: [], completedIds: [] }];
+    const out = await tasks.applyPlan(capture, people, config, settings(), empty(), TODAY);
+    expect(out.added).toHaveLength(1);
+  });
+});
+
+describe('free time that is not known', () => {
+  it('is called unknown, not left for the writer to guess', () => {
+    const people = tasks.readTodoist(payload());
+    const ctx = tasks.buildCoachContext(settings(), [], { Alex: ['9:00 AM–12:00 PM'] }, null, people);
+    expect(ctx).toContain('- Sam: unknown');
+  });
+});

@@ -353,6 +353,9 @@ export function buildAccounts(
       ({ task }) => task.dueDate && task.dueDate > today && task.dueDate <= weekOut,
     );
     const backlog = listed.filter(({ raw, task }) => !task.dueDate && !raw.inInbox);
+    // Not for the page. Left out altogether, these looked like tasks nobody had
+    // written down, and the task coach added them to Todoist a second time.
+    const later = listed.filter(({ task }) => task.dueDate > weekOut);
     const overdue = today_.filter(({ task }) => task.daysOverdue);
 
     const completed = a.completed.map((c) => {
@@ -384,6 +387,9 @@ export function buildAccounts(
       backlog: backlog.map(({ task }) => task),
       recently_completed: completed,
       ...(a.completedError ? { completedError: a.completedError } : {}),
+      ...(later.length
+        ? { later: later.map(({ task }) => ({ content: task.content, dueDate: task.dueDate })) }
+        : {}),
       ...(collapsed.size ? { collapsed: [...collapsed.values()] } : {}),
     };
   });
@@ -404,10 +410,12 @@ export function create(config: ConnectorConfig): Connector {
       const collapseProjects = (config.collapse_projects as string[] | undefined) ?? [];
 
       const fetched: AccountFetch[] = [];
+      const missing: { name: string; error: string }[] = [];
       for (const acct of accounts) {
         const token = process.env[acct.token_env] ?? '';
         if (!token) {
           console.log(`  Warning: ${acct.token_env} not set, skipping ${acct.name}`);
+          missing.push({ name: acct.name, error: `${acct.name}: ${acct.token_env} not set` });
           continue;
         }
         fetched.push(await fetchAccount(token, acct.name));
@@ -437,11 +445,21 @@ export function create(config: ConnectorConfig): Connector {
           (collapseProjects.length
             ? `Projects summarised rather than listed (\`collapsed\`): ${collapseProjects.join(', ')} — mention one only through its count, plus any p1 item it lists, and never list its tasks. `
             : '') +
+          (results.some((r) => r.later)
+            ? "'later' names tasks due after the coming week, only so they are not suggested again as new; do not print it. "
+            : '') +
+          (missing.length
+            ? `Tasks could NOT be fetched for ${missing.map((m) => m.name).join(', ')} — the counts above leave them out; never say they have nothing to do. `
+            : '') +
           (failedCompleted.length
             ? `Recently completed could NOT be fetched for ${failedCompleted.join(', ')} — do not read an empty list as "nothing done". `
             : '') +
           "Inbox items are not necessarily actionable today — they're things to be aware of or process.",
-        data: { today_ymd: today, accounts: results },
+        data: {
+          today_ymd: today,
+          accounts: results,
+          ...(missing.length ? { fetch_errors: missing.map((m) => m.error) } : {}),
+        },
         priorityHint: 'high',
       };
     },

@@ -414,3 +414,36 @@ describe('validate', () => {
     expect(checks.some(([, , detail]) => detail === '***')).toBe(true);
   });
 });
+
+describe('tasks the brief does not list', () => {
+  it('names tasks due after the coming week, so they are not captured a second time', () => {
+    const [acct] = buildAccounts(
+      [
+        {
+          person: 'Alex',
+          projects: {},
+          completed: [],
+          tasks: [
+            raw({ id: 'soon', content: 'Book the plumber', due: { date: '2026-10-20' } }),
+            raw({ id: 'far', content: 'Pay the water bill', due: { date: '2026-11-05' } }),
+          ],
+        },
+      ],
+      TODAY,
+      TZ,
+    );
+    expect((acct.upcoming as { id: string }[]).map((t) => t.id)).toEqual(['soon']);
+    expect(acct.later).toEqual([{ content: 'Pay the water bill', dueDate: '2026-11-05' }]);
+  });
+
+  it('says whose tasks are missing when a token is not set', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const result = await create({
+      enabled: true,
+      accounts: [{ name: 'Alex', token_env: 'TODOIST_TOKEN_PERSON1' }],
+    }).fetch();
+    expect(result.description).toContain('Tasks could NOT be fetched for Alex');
+    expect(result.data.fetch_errors).toEqual(['Alex: TODOIST_TOKEN_PERSON1 not set']);
+    logSpy.mockRestore();
+  });
+});
