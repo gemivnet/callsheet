@@ -58,12 +58,12 @@
     "suncalc": "^2.1.4"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.1.0",
+    "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
@@ -72,14 +72,14 @@
     "husky": "^9.1.7",
     "jest": "^30.5.2",
     "jest-junit": "^17.0.0",
-    "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
     "stylesheet": "https://github.com/gemivnet/stylesheet/archive/refs/tags/v1.0.1.tar.gz",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.77.0"
   },
   "resolutions": {
     "glob@npm:^13.0.0": "^14.0.6",
