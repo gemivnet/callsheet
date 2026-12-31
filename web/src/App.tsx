@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Icon } from 'stylesheet/react';
-import type { IconName } from 'stylesheet/react';
+import { NavBar } from 'stylesheet/react';
 import { Dashboard } from './pages/Dashboard.js';
 import { Briefs } from './pages/Briefs.js';
 import { BriefDetail } from './pages/BriefDetail.js';
@@ -23,14 +22,14 @@ type Page =
   | { name: 'logs' }
   | { name: 'usage' };
 
-const navItems: { page: Page; label: string; icon: IconName }[] = [
-  { page: { name: 'dashboard' }, label: 'Dashboard', icon: 'home' },
-  { page: { name: 'briefs' }, label: 'Briefs', icon: 'check' },
-  { page: { name: 'connectors' }, label: 'Connectors', icon: 'link' },
-  { page: { name: 'memory' }, label: 'Memory', icon: 'star' },
-  { page: { name: 'config' }, label: 'Config', icon: 'gear' },
-  { page: { name: 'usage' }, label: 'Usage', icon: 'trend' },
-  { page: { name: 'logs' }, label: 'Logs', icon: 'activity' },
+const navItems: { page: Page; label: string }[] = [
+  { page: { name: 'dashboard' }, label: 'Dashboard' },
+  { page: { name: 'briefs' }, label: 'Briefs' },
+  { page: { name: 'connectors' }, label: 'Connectors' },
+  { page: { name: 'memory' }, label: 'Memory' },
+  { page: { name: 'config' }, label: 'Config' },
+  { page: { name: 'usage' }, label: 'Usage' },
+  { page: { name: 'logs' }, label: 'Logs' },
 ];
 
 export function App() {
@@ -45,13 +44,6 @@ export function App() {
       })
       .catch(() => setNeedsSetup(false));
   }, []);
-
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const navigate = (p: Page) => {
-    setPage(p);
-    setMenuOpen(false);
-  };
 
   // Loading state
   if (needsSetup === null) {
@@ -68,41 +60,23 @@ export function App() {
   }
 
   return (
-    <div className="ss-shell">
-      <div className="ss-shell-in">
-        <aside className="ss-side" data-open={menuOpen ? '' : undefined}>
-          <div className="ss-side-top">
-            <div className="ss-brand cs-brand">
-              Callsheet
-              <small className="ss-small ss-muted">Daily Brief Dashboard</small>
-            </div>
-            <Button
-              className="ss-menu-btn"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              Menu
-            </Button>
-          </div>
-          <nav className="ss-nav" aria-label="Main">
-            {navItems.map((item) => (
-              <a
-                key={item.label}
-                href={`#${item.page.name}`}
-                aria-current={page.name === item.page.name ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(item.page);
-                }}
-              >
-                <Icon name={item.icon} />
-                {item.label}
-              </a>
-            ))}
-          </nav>
-        </aside>
-        <main className="ss-main">{renderPage(page, navigate)}</main>
-      </div>
+    <div className="ss-page">
+      <NavBar
+        name="Callsheet"
+        home="/"
+        nav={navItems.map((item) => ({
+          label: item.label,
+          href: `#${item.page.name}`,
+          current: page.name === item.page.name,
+        }))}
+        onSelect={(link) => {
+          const item = navItems.find((i) => i.label === link.label);
+          if (item) setPage(item.page);
+        }}
+      >
+        <span className="ss-small ss-muted cs-tagline">Daily Brief Dashboard</span>
+      </NavBar>
+      <main>{renderPage(page, setPage)}</main>
     </div>
   );
 }

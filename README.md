@@ -198,7 +198,7 @@ callsheet/
 │   ├── build.mjs                  # esbuild bundler
 │   ├── public/index.html
 │   └── src/
-│       ├── App.tsx                # SPA shell with sidebar nav
+│       ├── App.tsx                # SPA shell with top bar nav
 │       ├── pages/                 # Dashboard, Briefs, Connectors, etc.
 │       └── styles.css
 ├── test/                           # Jest tests (mirrors src/)

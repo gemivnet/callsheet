@@ -2,8 +2,8 @@
    Below is only what the dashboard lays out itself. */
 @import 'stylesheet/stylesheet.css';
 
-.ss-main p,
-.ss-main ul,
+main p,
+main ul,
 .cs-setup p {
   margin: 0;
 }
@@ -29,14 +29,9 @@
   margin-bottom: 0;
 }
 
-/* Menu */
-.cs-brand {
-  display: grid;
-  gap: 0;
-}
-
-.cs-brand small {
-  font-weight: 400;
+/* Words at the end of the menu bar, which is padded for buttons. */
+.cs-tagline {
+  padding-right: var(--space-2);
 }
 
 /* A button that reads as a link */
@@ -98,11 +93,6 @@
 .ss-rows .cs-item.cs-urgent {
   padding-inline: var(--space-2);
   background: var(--bad-soft);
-}
-
-/* The last row of a card has no padding under it; a tinted one needs it. */
-.ss-panel .ss-rows > li.cs-item.cs-urgent {
-  padding-block: var(--space-2);
 }
 
 .cs-urgent :is(.cs-time, .cs-note) {
