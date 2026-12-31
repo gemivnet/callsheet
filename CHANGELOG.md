@@ -1,5 +1,17 @@
 # callsheet
 
+## 1.13.0
+
+### Minor Changes
+
+- 34bbe42: The dashboard moves to Stylesheet 2.0: one look that follows the device's light or dark setting, with fewer boxes. A top menu bar replaces the sidebar. The generate button sits in the page header, the status figures share one card, usage leads with the month's total cost, and the setup wizard names its steps. The printed brief is unchanged.
+
+### Patch Changes
+
+- b8bfc84: Calendar, budget and task fixes. An event running past midnight no longer clashes with itself, and the lookahead includes its last day. Actual Budget spending leaves out off-budget accounts and counts each part of a split transaction in its own category. Captures are no longer added twice when the task is due more than a week out or when Todoist times out, and the weekly focus numbers include yesterday. Auto-closed tasks are reported in the next brief even after skipped days.
+- b8bfc84: Missing data is no longer presented as fact. Aviation weather only says there are no hazard advisories when every product loaded and every field's position is known. A person whose calendar failed to load is no longer offered free time. A Todoist account with no token is named as missing, and yesterday's focus picks are not scored as undone when completed tasks could not be fetched. A connector that keeps failing for one of its accounts now raises the "two mornings running" alert, and a calendar that loads on the second attempt is no longer reported as failed.
+- b8bfc84: Scheduling fixes. The scheduler uses the config's `timezone` from the start, instead of the container's zone; a `CRON_SCHEDULE` that was shifted to make up for the container's zone needs to go back to local time. An evening run caught up after midnight is produced once, not every fifteen minutes. Vacation dates typed without leading zeros work, a single range without the list dash is accepted, and an entry that can never apply is logged.
+
 ## 1.12.0
 
 ### Minor Changes
