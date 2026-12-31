@@ -55,8 +55,13 @@ export function BriefDetail({ date, onBack }: Props) {
               </a>
             }
           >
-            {brief.subtitle && <>{brief.subtitle}<br /></>}
-            <span className="cs-date">{date}</span>
+            {brief.subtitle && (
+              <>
+                {brief.subtitle}
+                <br />
+              </>
+            )}
+            <span className="ss-small ss-muted">{date}</span>
           </PageHeader>
 
           {brief.sections.map((section, i) => (
@@ -71,11 +76,15 @@ export function BriefDetail({ date, onBack }: Props) {
                       className={`cs-item ${item.urgent ? 'cs-urgent' : ''} ${item.highlight ? 'cs-highlight' : ''}`}
                     >
                       {item.urgent && <Icon name="bell" size={15} label="Urgent" />}
-                      {item.checkbox && <span className="cs-box" role="img" aria-label="Checkbox" />}
-                      {item.time && <span className="cs-time">{item.time}</span>}
+                      {item.checkbox && (
+                        <span className="cs-box" role="img" aria-label="Checkbox" />
+                      )}
+                      {item.time && <span className="ss-small cs-time">{item.time}</span>}
                       <span className="grow">
                         {item.label}
-                        {item.note && <span className="cs-note">{item.note}</span>}
+                        {item.note && (
+                          <span className="ss-small ss-muted cs-note">{item.note}</span>
+                        )}
                       </span>
                     </li>
                   ))}

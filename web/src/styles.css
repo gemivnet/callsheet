@@ -29,11 +29,6 @@
   margin-bottom: 0;
 }
 
-/* A title is too long for the large figure size. */
-.cs-link.ss-link {
-  font-size: 18px;
-}
-
 /* Menu */
 .cs-brand {
   display: grid;
@@ -41,35 +36,7 @@
 }
 
 .cs-brand small {
-  font: 400 12px/1.4 var(--font-sans);
-  color: var(--muted);
-}
-
-/* Stylesheet styles menu rows that are links; these are buttons. */
-.ss-nav button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 34px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--r-control);
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ss-nav button:hover {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-.ss-nav button[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* A button that reads as a link */
@@ -91,7 +58,7 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-lg);
+  min-height: var(--control-touch);
   padding: 0;
   border: 0;
   background: none;
@@ -106,8 +73,6 @@
 }
 
 .cs-date {
-  font-size: 13px;
-  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -118,15 +83,12 @@
 
 .cs-item .cs-time {
   min-width: 60px;
-  font-size: 13px;
   color: var(--ink-2);
 }
 
 .cs-item .cs-note {
   margin-left: var(--space-2);
-  font-size: 13px;
   font-style: italic;
-  color: var(--muted);
 }
 
 .cs-item.cs-highlight {
@@ -136,6 +98,11 @@
 .ss-rows .cs-item.cs-urgent {
   padding-inline: var(--space-2);
   background: var(--bad-soft);
+}
+
+/* The last row of a card has no padding under it; a tinted one needs it. */
+.ss-panel .ss-rows > li.cs-item.cs-urgent {
+  padding-block: var(--space-2);
 }
 
 .cs-urgent :is(.cs-time, .cs-note) {
@@ -153,7 +120,7 @@
   width: 12px;
   height: 12px;
   border: 1.5px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .cs-body {
@@ -203,9 +170,6 @@
   max-height: 600px;
   overflow: auto;
   margin: var(--space-2) 0 0;
-  padding: var(--space-3);
-  background: var(--sunken);
-  border-radius: var(--r-field);
   white-space: pre;
 }
 
@@ -217,36 +181,27 @@
 }
 
 .cs-steps {
-  display: flex;
-  gap: var(--space-1);
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
 }
 
-.cs-steps div {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.cs-steps div.cs-done {
-  background: var(--accent-ink);
-}
-
+/* A model to pick: the library's choice, holding a name over its description. */
 .cs-choice {
-  display: block;
-  cursor: pointer;
-}
-
-.cs-choice.cs-chosen {
-  border-color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px var(--accent-ink);
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .cs-choice:focus-within {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
+}
+
+.ss-rows.cs-connectors > li {
+  display: block;
+}
+
+/* The box lines up with the name, not with the middle of three lines. */
+.ss-check.cs-check-label {
+  align-items: flex-start;
 }
 
 .cs-check-label span {
@@ -259,8 +214,6 @@
 
 .cs-fields {
   margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
 }
 
 .cs-footer {
@@ -270,8 +223,7 @@
 }
 
 @media (max-width: 820px) {
-  .ss-nav button,
   .cs-link {
-    min-height: var(--control-lg);
+    min-height: var(--control-touch);
   }
 }

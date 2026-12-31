@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Field, PageHeader, Panel } from 'stylesheet/react';
+import { Button, Field, KeyValue, PageHeader, Panel, Steps, Tag } from 'stylesheet/react';
 
 interface Props {
   onComplete: () => void;
@@ -8,6 +8,9 @@ interface Props {
 type Step = 'welcome' | 'api-key' | 'model' | 'connectors' | 'context' | 'review';
 
 const STEPS: Step[] = ['welcome', 'api-key', 'model', 'connectors', 'context', 'review'];
+
+/** Names shown above each step after the welcome page. */
+const STEP_LABELS = ['API key', 'Model', 'Connectors', 'Context', 'Review'];
 
 const CONNECTOR_INFO: {
   key: string;
@@ -106,7 +109,8 @@ const MODELS = [
   {
     id: 'claude-opus-5-5',
     name: 'Opus 5.5',
-    description: 'Deeper reasoning, better cross-referencing. Roughly twice the cost of Sonnet 5.5.',
+    description:
+      'Deeper reasoning, better cross-referencing. Roughly twice the cost of Sonnet 5.5.',
   },
 ];
 
@@ -254,11 +258,11 @@ export function Setup({ onComplete }: Props) {
   return (
     <div className="cs-setup">
       {/* Progress */}
-      <div className="cs-steps">
-        {STEPS.map((s, i) => (
-          <div key={s} className={i <= stepIndex ? 'cs-done' : undefined} />
-        ))}
-      </div>
+      {step !== 'welcome' && (
+        <div className="cs-steps">
+          <Steps label="Setup progress" steps={STEP_LABELS} current={stepIndex - 1} />
+        </div>
+      )}
 
       {/* Welcome */}
       {step === 'welcome' && (
@@ -311,7 +315,7 @@ export function Setup({ onComplete }: Props) {
           {MODELS.map((m) => (
             <label
               key={m.id}
-              className={`ss-panel cs-choice ${model === m.id ? 'cs-chosen' : ''}`}
+              className={`ss-btn ss-choice cs-choice ${model === m.id ? 'ss-picked' : ''}`}
             >
               <input
                 type="radio"
@@ -322,7 +326,7 @@ export function Setup({ onComplete }: Props) {
                 onChange={(e) => setModel(e.target.value)}
               />
               <strong>{m.name}</strong>
-              <p className="ss-muted">{m.description}</p>
+              <span className="ss-muted">{m.description}</span>
             </label>
           ))}
         </div>
@@ -334,36 +338,40 @@ export function Setup({ onComplete }: Props) {
           <PageHeader title="Enable Connectors">
             Pick the data sources you want. Start with 1-2 and add more later.
           </PageHeader>
-          {CONNECTOR_INFO.map((conn) => (
-            <Panel key={conn.key}>
-              <label className="ss-check cs-check-label">
-                <input
-                  type="checkbox"
-                  checked={enabledConnectors.has(conn.key)}
-                  onChange={() => toggleConnector(conn.key)}
-                />
-                <span>
-                  <strong>{conn.label}</strong>
-                  <span className="ss-muted">{conn.description}</span>
-                  <span className="ss-hint">Auth: {conn.auth}</span>
-                </span>
-              </label>
-              {enabledConnectors.has(conn.key) && conn.fields && (
-                <div className="ss-stack cs-fields">
-                  {conn.fields.map((field) => (
-                    <Field
-                      key={field.key}
-                      label={field.label}
-                      type={field.type ?? 'text'}
-                      placeholder={field.placeholder}
-                      value={connectorFields[conn.key]?.[field.key] ?? ''}
-                      onChange={(e) => setField(conn.key, field.key, e.target.value)}
+          <Panel>
+            <ul className="ss-rows cs-connectors">
+              {CONNECTOR_INFO.map((conn) => (
+                <li key={conn.key}>
+                  <label className="ss-check cs-check-label">
+                    <input
+                      type="checkbox"
+                      checked={enabledConnectors.has(conn.key)}
+                      onChange={() => toggleConnector(conn.key)}
                     />
-                  ))}
-                </div>
-              )}
-            </Panel>
-          ))}
+                    <span>
+                      <strong>{conn.label}</strong>
+                      <span className="ss-muted">{conn.description}</span>
+                      <span className="ss-hint">Auth: {conn.auth}</span>
+                    </span>
+                  </label>
+                  {enabledConnectors.has(conn.key) && conn.fields && (
+                    <div className="ss-stack cs-fields">
+                      {conn.fields.map((field) => (
+                        <Field
+                          key={field.key}
+                          label={field.label}
+                          type={field.type ?? 'text'}
+                          placeholder={field.placeholder}
+                          value={connectorFields[conn.key]?.[field.key] ?? ''}
+                          onChange={(e) => setField(conn.key, field.key, e.target.value)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </div>
       )}
 
@@ -431,37 +439,40 @@ export function Setup({ onComplete }: Props) {
       {step === 'review' && (
         <div className="ss-stack">
           <PageHeader title="Review" />
-          <Panel title="Model">{model.includes('sonnet') ? 'Sonnet' : 'Opus'}</Panel>
-          <Panel title="API Key">
-            <span className="cs-value">
-              {apiKey ? `${apiKey.slice(0, 12)}...` : 'Not set (set manually in .env)'}
-            </span>
-          </Panel>
-          <Panel title="Connectors">
-            {enabledConnectors.size === 0 ? (
-              <span className="ss-muted">None enabled</span>
-            ) : (
-              <div className="ss-row">
-                {[...enabledConnectors].map((c) => (
-                  <span key={c} className="ss-tag">
-                    {CONNECTOR_INFO.find((ci) => ci.key === c)?.label ?? c}
-                  </span>
-                ))}
-              </div>
-            )}
-          </Panel>
-          <Panel title="Household Context">
-            {filled.length === 0 ? (
-              <span className="ss-muted">None added</span>
-            ) : (
-              <div className="ss-row">
-                {filled.map(([k]) => (
-                  <span key={k} className="ss-tag">
-                    {k}
-                  </span>
-                ))}
-              </div>
-            )}
+          <Panel>
+            <KeyValue
+              rows={[
+                ['Model', model.includes('sonnet') ? 'Sonnet' : 'Opus'],
+                [
+                  'API Key',
+                  apiKey ? `${apiKey.slice(0, 12)}...` : 'Not set (set manually in .env)',
+                ],
+                [
+                  'Connectors',
+                  enabledConnectors.size === 0 ? (
+                    <span className="ss-muted">None enabled</span>
+                  ) : (
+                    <span className="ss-row">
+                      {[...enabledConnectors].map((c) => (
+                        <Tag key={c}>{CONNECTOR_INFO.find((ci) => ci.key === c)?.label ?? c}</Tag>
+                      ))}
+                    </span>
+                  ),
+                ],
+                [
+                  'Household Context',
+                  filled.length === 0 ? (
+                    <span className="ss-muted">None added</span>
+                  ) : (
+                    <span className="ss-row">
+                      {filled.map(([k]) => (
+                        <Tag key={k}>{k}</Tag>
+                      ))}
+                    </span>
+                  ),
+                ],
+              ]}
+            />
           </Panel>
 
           {error && (

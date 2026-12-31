@@ -25,7 +25,7 @@ export function BriefRows({ briefs, onOpen, showSections }: Props) {
               {brief.subtitle && <span className="sub">{brief.subtitle}</span>}
               {showSections && <span className="sub">{brief.sections} sections</span>}
             </span>
-            <span className="cs-date">{brief.date}</span>
+            <span className="ss-small ss-muted cs-date">{brief.date}</span>
           </button>
         </li>
       ))}

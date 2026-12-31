@@ -18,14 +18,14 @@ export function Logs() {
 
       {loading && <p className="ss-muted">Loading...</p>}
 
-      {data && (
+      {data && data.lines.length === 0 && <p className="ss-muted">No logs yet.</p>}
+
+      {data && data.lines.length > 0 && (
         <Panel>
           <p className="ss-hint">
             Showing last {data.lines.length} of {data.total} lines
           </p>
-          <pre className="cs-log ss-mono">
-            {data.lines.length > 0 ? data.lines.join('\n') : 'No logs yet.'}
-          </pre>
+          <pre className="ss-well cs-log ss-mono">{data.lines.join('\n')}</pre>
         </Panel>
       )}
     </div>

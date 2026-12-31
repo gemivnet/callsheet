@@ -1,5 +1,5 @@
 import React from 'react';
-import { PageHeader, Panel, Stat } from 'stylesheet/react';
+import { Hero, KeyValue, PageHeader, Panel } from 'stylesheet/react';
 import { useFetch } from '../hooks.js';
 
 interface UsageSummary {
@@ -17,8 +17,6 @@ export function Usage() {
 
   const stats: [string, string | number][] = data
     ? [
-        ['Month', data.month],
-        ['Total Cost', `$${data.total_cost_usd.toFixed(4)}`],
         ['Briefs Generated', data.brief_count],
         ['API Calls', data.total_api_calls],
         ['Input Tokens', data.total_input_tokens.toLocaleString()],
@@ -34,13 +32,11 @@ export function Usage() {
 
       {data && (
         <div className="cs-stack">
-          <div className="ss-grid">
-            {stats.map(([label, value]) => (
-              <Panel key={label}>
-                <Stat label={label} value={value} />
-              </Panel>
-            ))}
-          </div>
+          <Hero label="Total Cost" value={`$${data.total_cost_usd.toFixed(4)}`} note={data.month} />
+
+          <Panel>
+            <KeyValue rows={stats} />
+          </Panel>
 
           {Object.keys(data.by_model).length > 0 && (
             <Panel title="By Model">

@@ -37,9 +37,7 @@ interface Props {
 }
 
 export function ConnectorDetail({ connector, onBack }: Props) {
-  const { data, loading, refetch } = useFetch<ConnectorDetailData>(
-    `/api/connectors/${connector}`,
-  );
+  const { data, loading, refetch } = useFetch<ConnectorDetailData>(`/api/connectors/${connector}`);
   const [authLoading, setAuthLoading] = useState<string | null>(null);
   const popupRef = useRef<Window | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -73,11 +71,7 @@ export function ConnectorDetail({ connector, onBack }: Props) {
       });
       const result = await res.json();
       if (result.auth_url) {
-        popupRef.current = window.open(
-          result.auth_url,
-          '_blank',
-          'width=500,height=700',
-        );
+        popupRef.current = window.open(result.auth_url, '_blank', 'width=500,height=700');
         watchPopup();
       }
     } catch {
@@ -86,6 +80,7 @@ export function ConnectorDetail({ connector, onBack }: Props) {
   };
 
   const label = LABELS[connector] ?? connector;
+  const authHint = 'This connector uses OAuth. Authorize accounts to grant read access.';
 
   return (
     <div className="cs-stack">
@@ -93,17 +88,42 @@ export function ConnectorDetail({ connector, onBack }: Props) {
         Back to Connectors
       </Button>
 
-      <PageHeader title={label} actions={data && <EnabledTag enabled={data.enabled} />} />
+      <PageHeader
+        title={label}
+        actions={
+          data && (
+            <>
+              <EnabledTag enabled={data.enabled} />
+              {data.has_auth && !data.accounts?.length && (
+                <Button
+                  variant="primary"
+                  onClick={() => handleAuth()}
+                  disabled={authLoading !== null}
+                >
+                  {authLoading ? 'Authorizing...' : `Authorize ${label}`}
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {data?.has_auth && !data.accounts?.length && authHint}
+      </PageHeader>
 
       {loading && <p className="ss-muted">Loading...</p>}
 
       {data && (
         <>
           {/* Status Checks */}
-          <Panel title="Status Checks" actions={<Button onClick={refetch}>Re-check</Button>}>
-            {data.checks.length === 0 ? (
-              <p className="ss-muted">No validation checks available.</p>
-            ) : (
+          {data.checks.length === 0 ? (
+            <div className="ss-row">
+              <span className="ss-muted">No validation checks available.</span>
+              <Button size="sm" onClick={refetch}>
+                Re-check
+              </Button>
+            </div>
+          ) : (
+            <Panel title="Status Checks" actions={<Button onClick={refetch}>Re-check</Button>}>
               <ul className="ss-rows">
                 {data.checks.map((check, i) => (
                   <li key={i} className="cs-check">
@@ -115,46 +135,33 @@ export function ConnectorDetail({ connector, onBack }: Props) {
                   </li>
                 ))}
               </ul>
-            )}
-          </Panel>
+            </Panel>
+          )}
 
-          {/* Auth section */}
-          {data.has_auth && (
+          {/* Auth section: with no named accounts the button sits in the page header */}
+          {data.has_auth && !!data.accounts?.length && (
             <Panel title="Authorization">
               <div className="ss-stack">
-                <p className="ss-muted">
-                  This connector uses OAuth. Authorize accounts to grant read access.
-                </p>
-                {data.accounts && data.accounts.length > 0 ? (
-                  <ul className="ss-rows">
-                    {data.accounts.map((acct) => (
-                      <li key={acct} className="cs-between">
-                        <span className="cs-value">{acct}</span>
-                        <Button onClick={() => handleAuth(acct)} disabled={authLoading === acct}>
-                          {authLoading === acct ? 'Authorizing...' : 'Authorize'}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Button
-                    variant="primary"
-                    className="cs-start"
-                    onClick={() => handleAuth()}
-                    disabled={authLoading !== null}
-                  >
-                    {authLoading ? 'Authorizing...' : `Authorize ${label}`}
-                  </Button>
-                )}
+                <p className="ss-muted">{authHint}</p>
+                <ul className="ss-rows">
+                  {data.accounts.map((acct) => (
+                    <li key={acct} className="cs-between">
+                      <span className="cs-value">{acct}</span>
+                      <Button onClick={() => handleAuth(acct)} disabled={authLoading === acct}>
+                        {authLoading === acct ? 'Authorizing...' : 'Authorize'}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </Panel>
           )}
 
           {/* Configuration */}
-          <Panel title="Configuration">
-            {Object.keys(data.config).length === 0 ? (
-              <p className="ss-muted">Not configured. Add this connector to your config.yaml.</p>
-            ) : (
+          {Object.keys(data.config).length === 0 ? (
+            <p className="ss-muted">Not configured. Add this connector to your config.yaml.</p>
+          ) : (
+            <Panel title="Configuration">
               <div className="ss-table-wrap">
                 <table className="ss-table">
                   <thead>
@@ -177,8 +184,8 @@ export function ConnectorDetail({ connector, onBack }: Props) {
                   </tbody>
                 </table>
               </div>
-            )}
-          </Panel>
+            </Panel>
+          )}
         </>
       )}
     </div>

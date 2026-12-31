@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, PageHeader, Panel, Stat, Tag } from 'stylesheet/react';
+import { Button, KeyValue, PageHeader, Panel, Tag } from 'stylesheet/react';
 import { BriefRows } from '../components/BriefRows.js';
 import type { BriefSummary } from '../components/BriefRows.js';
 import { useFetch } from '../hooks.js';
@@ -41,20 +41,32 @@ export function Dashboard({ onNavigate }: Props) {
 
   return (
     <div>
-      <PageHeader title="Dashboard" />
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <Button variant="primary" onClick={handleGenerate} disabled={generating}>
+            {generating ? 'Generating...' : 'Generate Brief Now'}
+          </Button>
+        }
+      />
 
       <div className="cs-stack">
-        <div className="ss-grid">
-          <Panel>
-            <Stat label="Status" value={health ? <Tag tone="good">Online</Tag> : 'Loading...'}>
-              {health && `Uptime: ${formatUptime(health.uptime_seconds)}`}
-            </Stat>
-          </Panel>
-
-          <Panel>
-            <Stat
-              label="Today's Brief"
-              value={
+        <Panel>
+          <KeyValue
+            rows={[
+              [
+                'Status',
+                health ? (
+                  <>
+                    <Tag tone="good">Online</Tag>{' '}
+                    <span className="ss-muted">Uptime: {formatUptime(health.uptime_seconds)}</span>
+                  </>
+                ) : (
+                  'Loading...'
+                ),
+              ],
+              [
+                "Today's Brief",
                 todayBrief ? (
                   <button
                     type="button"
@@ -65,20 +77,11 @@ export function Dashboard({ onNavigate }: Props) {
                   </button>
                 ) : (
                   <span className="ss-muted">Not generated</span>
-                )
-              }
-            />
-          </Panel>
-
-          <Panel>
-            <Stat label="Total Briefs" value={briefsData?.briefs?.length ?? 0} />
-          </Panel>
-        </div>
-
-        <Panel title="Quick Actions">
-          <Button variant="primary" onClick={handleGenerate} disabled={generating}>
-            {generating ? 'Generating...' : 'Generate Brief Now'}
-          </Button>
+                ),
+              ],
+              ['Total Briefs', briefsData?.briefs?.length ?? 0],
+            ]}
+          />
         </Panel>
 
         {briefsData && briefsData.briefs.length > 0 && (

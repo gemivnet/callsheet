@@ -74,7 +74,7 @@ export function App() {
           <div className="ss-side-top">
             <div className="ss-brand cs-brand">
               Callsheet
-              <small>Daily Brief Dashboard</small>
+              <small className="ss-small ss-muted">Daily Brief Dashboard</small>
             </div>
             <Button
               className="ss-menu-btn"
@@ -86,15 +86,18 @@ export function App() {
           </div>
           <nav className="ss-nav" aria-label="Main">
             {navItems.map((item) => (
-              <button
+              <a
                 key={item.label}
-                type="button"
+                href={`#${item.page.name}`}
                 aria-current={page.name === item.page.name ? 'page' : undefined}
-                onClick={() => navigate(item.page)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(item.page);
+                }}
               >
                 <Icon name={item.icon} />
                 {item.label}
-              </button>
+              </a>
             ))}
           </nav>
         </aside>

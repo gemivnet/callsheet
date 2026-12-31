@@ -28,7 +28,7 @@ export function Config() {
         body: JSON.stringify(parsed),
       });
       if (res.ok) {
-        setStatus('Saved!');
+        setStatus('Saved.');
       } else {
         const err = await res.json();
         setStatus(`Error: ${err.error}`);
@@ -63,13 +63,13 @@ export function Config() {
               <Button variant="primary" onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving...' : 'Save Config'}
               </Button>
-              {status === 'Saved!' && (
+              {status === 'Saved.' && (
                 <span className="ss-tag ss-good" role="status">
                   <Icon name="check" size={13} />
                   {status}
                 </span>
               )}
-              {status && status !== 'Saved!' && (
+              {status && status !== 'Saved.' && (
                 <p className="ss-error" role="alert">
                   <Icon name="info" size={15} />
                   <span>{status}</span>
