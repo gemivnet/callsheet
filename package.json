@@ -1,6 +1,6 @@
 {
   "name": "callsheet",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "AI-generated daily printed briefs",
   "type": "module",
   "packageManager": "yarn@4.13.0",
@@ -74,7 +74,7 @@
     "jest-junit": "^17.0.0",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
-    "stylesheet": "https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.0.tar.gz",
+    "stylesheet": "https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.2.tar.gz",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.16",

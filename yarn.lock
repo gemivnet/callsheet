@@ -3010,7 +3010,7 @@ __metadata:
     prettier: "npm:^3.10.3"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
-    stylesheet: "https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.0.tar.gz"
+    stylesheet: "https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.2.tar.gz"
     suncalc: "npm:^2.1.4"
     ts-jest: "npm:^29.4.15"
     ts-node: "npm:^10.9.2"
@@ -6410,9 +6410,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"stylesheet@https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.0.tar.gz":
-  version: 2.0.0
-  resolution: "stylesheet@https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.0.tar.gz"
+"stylesheet@https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.2.tar.gz":
+  version: 2.0.2
+  resolution: "stylesheet@https://github.com/gemivnet/stylesheet/archive/refs/tags/v2.0.2.tar.gz"
   peerDependencies:
     react: ">=18"
     svelte: ">=5.29"
@@ -6421,7 +6421,7 @@ __metadata:
       optional: true
     svelte:
       optional: true
-  checksum: 10c0/a540501ee3f1ca0cd72a4c3bb63e44666b2b4ff0b8d90e7e1b5f5f01b71dbee441c184631664c20f04cdb5b676647d0f7317a90185dcc185f5521e1ba39a63c1
+  checksum: 10c0/f7489a8840d98738ec8f834ed9ced8119d7d0b356ec24e6fa7309d25325ec9b679126063f068714f46eb6f5dd9e0be244943b5da4af9a1ca2710cd9a08ed1512
   languageName: node
   linkType: hard
 

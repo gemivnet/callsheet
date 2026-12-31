@@ -33,7 +33,12 @@ const navItems: { page: Page; label: string }[] = [
 ];
 
 export function App() {
-  const [page, setPage] = useState<Page>({ name: 'dashboard' });
+  const [page, setPage] = useState<Page>(
+    () =>
+      navItems.find((i) => `#${i.page.name}` === window.location.hash)?.page ?? {
+        name: 'dashboard',
+      },
+  );
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -71,7 +76,7 @@ export function App() {
         }))}
         onSelect={(link) => {
           const item = navItems.find((i) => i.label === link.label);
-          if (item) setPage(item.page);
+          setPage(item ? item.page : { name: 'dashboard' });
         }}
       >
         <span className="ss-small ss-muted cs-tagline">Daily Brief Dashboard</span>

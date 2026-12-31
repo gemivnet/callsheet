@@ -1,5 +1,11 @@
 # callsheet
 
+## 1.13.1
+
+### Patch Changes
+
+- 🐛 A menu link opened in a new tab shows its own page, the name in the bar goes to the Dashboard without a reload, and a delete question takes the keyboard focus.
+
 ## 1.13.0
 
 ### Minor Changes
