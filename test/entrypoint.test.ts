@@ -4,6 +4,7 @@ import { jest } from '@jest/globals';
 
 const mockStartScheduler = jest.fn();
 const mockStartServer = jest.fn();
+const mockInstallGuards = jest.fn();
 
 jest.unstable_mockModule('dotenv/config', () => ({}));
 
@@ -13,6 +14,10 @@ jest.unstable_mockModule('../src/scheduler.js', () => ({
 
 jest.unstable_mockModule('../src/server.js', () => ({
   startServer: mockStartServer,
+}));
+
+jest.unstable_mockModule('../src/process-guards.js', () => ({
+  installProcessGuards: mockInstallGuards,
 }));
 
 jest.unstable_mockModule('../src/cli.js', () => ({}));
@@ -38,6 +43,9 @@ beforeEach(() => {
   }));
   jest.unstable_mockModule('../src/server.js', () => ({
     startServer: mockStartServer,
+  }));
+  jest.unstable_mockModule('../src/process-guards.js', () => ({
+    installProcessGuards: mockInstallGuards,
   }));
   jest.unstable_mockModule('../src/cli.js', () => ({}));
 
@@ -89,6 +97,7 @@ describe('entrypoint', () => {
 
     expect(mockStartScheduler).toHaveBeenCalledTimes(1);
     expect(mockStartScheduler).toHaveBeenCalledWith('30 6 * * *', 'config.yaml');
+    expect(mockInstallGuards).toHaveBeenCalledTimes(1);
     expect(mockStartServer).not.toHaveBeenCalled();
   });
 
@@ -101,6 +110,7 @@ describe('entrypoint', () => {
 
     expect(mockStartScheduler).toHaveBeenCalledTimes(1);
     expect(mockStartScheduler).toHaveBeenCalledWith('30 6 * * *', 'config.yaml');
+    expect(mockInstallGuards).toHaveBeenCalledTimes(1);
     expect(mockStartServer).toHaveBeenCalledTimes(1);
   });
 
@@ -112,9 +122,7 @@ describe('entrypoint', () => {
     // Give the async main().catch() a tick to settle
     await new Promise((r) => setTimeout(r, 50));
 
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Unknown MODE'),
-    );
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Unknown MODE'));
     expect(mockExit).toHaveBeenCalledWith(1);
   });
 
@@ -146,10 +154,7 @@ describe('entrypoint', () => {
     // Give async catch handler time to settle
     await new Promise((r) => setTimeout(r, 100));
 
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      '[entrypoint] Fatal error:',
-      expect.any(Error),
-    );
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[entrypoint] Fatal error:', expect.any(Error));
     expect(mockExit).toHaveBeenCalledWith(1);
   });
 

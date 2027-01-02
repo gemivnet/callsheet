@@ -524,6 +524,14 @@ describe('catchUpIfDue', () => {
     });
   });
 
+  it('tries a missed run once, even when the run leaves no record', async () => {
+    mockRunPipeline.mockRejectedValue(new Error('disk full'));
+    expect(await scheduler.catchUpIfDue(task, '/tmp/config.yaml', morning)).toBe(true);
+    const later = new Date(morning.getTime() + 15 * 60_000);
+    expect(await scheduler.catchUpIfDue(task, '/tmp/config.yaml', later)).toBe(false);
+    expect(mockRunPipeline).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing when the scheduler already ran for that day', async () => {
     mockReadStatus.mockReturnValue({ lastScheduled: { date: '2026-10-14' } });
 
@@ -610,8 +618,8 @@ describe('startScheduler catch-up wiring', () => {
   });
 
   it('runs the missed brief when node-cron reports a missed execution', async () => {
-    // Already ran at start-up today? No — the status says yesterday.
-    mockReadStatus.mockReturnValue({ lastScheduled: { date: '2026-10-13' } });
+    // Nothing was missed yet at start-up.
+    mockReadStatus.mockReturnValue({ lastScheduled: { date: '2026-10-14' } });
     const handlers: Record<string, (ctx: { date: Date }) => void> = {};
     mockSchedule.mockReturnValue(
       fakeTask({
@@ -624,8 +632,8 @@ describe('startScheduler catch-up wiring', () => {
 
     scheduler.startScheduler('0 4 * * *', '/tmp/config.yaml');
     await flush();
-    mockRunPipeline.mockClear();
-    // The start-up check ran it; pretend that run never recorded itself.
+    expect(mockRunPipeline).not.toHaveBeenCalled();
+    mockReadStatus.mockReturnValue({ lastScheduled: { date: '2026-10-13' } });
     handlers['execution:missed']({ date: new Date(2026, 9, 14, 4, 0) });
     await flush();
 

@@ -1,42 +1,16 @@
 #!/usr/bin/env node
 import 'dotenv/config';
 import { program } from 'commander';
-import {
-  loadConfig,
-  fetchAll,
-  buildDataPayload,
-  runPipeline,
-  runtimeErrors,
-  CRITIQUE_MODEL,
-} from './core.js';
+import { loadConfig, fetchAll, buildDataPayload, runPipeline, CRITIQUE_MODEL } from './core.js';
 import { factCheckBrief, verifyFactIssues } from './review.js';
 import { todayYmd } from './dates.js';
+import { installProcessGuards } from './process-guards.js';
 import { getRegistry } from './connectors/index.js';
 import { isOnVacation, todayInTz } from './scheduler.js';
 
 // Prevent stray async errors (e.g. from @actual-app/api background tasks)
-// from crashing the entire process. Collect them so the brief can report them.
-process.on('unhandledRejection', (reason) => {
-  const msg = reason instanceof Error ? reason.message : String(reason);
-  console.error(`[unhandled rejection] ${msg}`);
-  runtimeErrors.add('unhandled_rejection', msg);
-});
-process.on('uncaughtException', (err) => {
-  const msg = err?.message ?? '';
-  if (
-    msg.includes('Cannot read properties of null') ||
-    err?.stack?.includes('bundle.api.js') ||
-    err?.stack?.includes('@actual-app')
-  ) {
-    console.error(`[suppressed async error] ${msg}`);
-    runtimeErrors.add('actual_budget (background)', msg);
-  } else {
-    // Log and exit cleanly — re-throwing inside uncaughtException causes
-    // Node to abort immediately without running finally blocks.
-    console.error(`[fatal uncaught exception] ${err?.stack ?? msg}`);
-    process.exit(1);
-  }
-});
+// from crashing the entire process.
+installProcessGuards();
 
 program
   .name('callsheet')

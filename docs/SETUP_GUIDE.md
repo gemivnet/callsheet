@@ -365,7 +365,7 @@ connectors:
       - VTI      # Same as VTSAX but ETF
 ```
 
-Add whatever tickers matter to you. A symbol is mentioned only when its weekly move reaches `move_threshold_pct` (default 3) either way, or on the day it first reaches a 52-week high or low; being near a high on its own is not news. Each ticker also pulls recent news headlines, and carries the trading day its price is from, so a Friday move is not reported again on Monday.
+Add whatever tickers matter to you. A symbol is mentioned only when its weekly move (the latest price against the close seven days earlier) reaches `move_threshold_pct` (default 3) either way, or on the day it first reaches a 52-week high or low; being near a high on its own is not news. Each ticker also pulls recent news headlines, and carries the trading day its price is from, so a Friday move is not reported again on Monday.
 
 ### Actual Budget
 
@@ -817,6 +817,10 @@ docker compose -f docker-compose.yml -f docker-compose.headed.yml build  # Heade
 ---
 
 ## Troubleshooting
+
+### "Config is not valid YAML"
+
+The file was found but has a syntax error; the message names the line. A missing closing quote and a tab used for indentation are the usual causes.
 
 ### "Config not found"
 You need a `config.yaml` in the project root. Copy from the example: `cp config.example.yaml config.yaml`

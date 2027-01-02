@@ -556,6 +556,11 @@ describe('loadConfig', () => {
 
     expect(() => core.loadConfig('missing.yaml')).toThrow('Config not found');
   });
+
+  it('does not call a config with a syntax error missing', () => {
+    mockReadFileSync.mockReturnValue('{ "model": ');
+    expect(() => core.loadConfig('broken.yaml')).toThrow(/^Config is not valid YAML: broken.yaml/);
+  });
 });
 
 describe('buildDataPayload', () => {
@@ -2017,6 +2022,64 @@ describe('runPipeline', () => {
     consoleSpy.mockRestore();
   });
 
+  it('alerts when the brief fails before the model is ever called', async () => {
+    setupPipelineMocks();
+    delete process.env.ANTHROPIC_API_KEY;
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const originalFetch = globalThis.fetch;
+    const mockFetch = jest
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue({ ok: true });
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
+    const result = await core.runPipeline(
+      { ...pipelineConfig, notify_webhook: 'http://hook.local/x' },
+      { trigger: 'scheduled' },
+    );
+
+    expect(result.generated).toBe(false);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(String((mockFetch.mock.calls[0][1] as { body: string }).body)).toContain(
+      'CRIT Callsheet brief failed',
+    );
+    globalThis.fetch = originalFetch;
+    errSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
+  it('records and reports a run that fails after the fetch', async () => {
+    setupPipelineMocks();
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const originalFetch = globalThis.fetch;
+    const mockFetch = jest
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue({ ok: true });
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+    mockRenderPdf.mockRejectedValueOnce(new Error('bad font'));
+
+    await expect(
+      core.runPipeline(
+        { ...pipelineConfig, notify_webhook: 'http://hook.local/x' },
+        { trigger: 'scheduled' },
+      ),
+    ).rejects.toThrow('bad font');
+
+    const written = mockWriteFileSync.mock.calls
+      .filter((c) => String(c[0]).includes('status.json'))
+      .map((c) => JSON.parse(String(c[1])) as { lastScheduled?: Record<string, unknown> });
+    expect(written.at(-1)?.lastScheduled).toMatchObject({
+      trigger: 'scheduled',
+      generated: false,
+      print: 'skipped',
+      error: 'bad font',
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(String((mockFetch.mock.calls[0][1] as { body: string }).body)).toContain('bad font');
+    globalThis.fetch = originalFetch;
+    logSpy.mockRestore();
+  });
+
   it('should skip printing in preview mode', async () => {
     setupPipelineMocks();
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -3221,11 +3284,12 @@ describe('a calendar that fails once, or in part', () => {
         {
           name: 'google_calendar',
           description: 'c',
-          fetch: jest
-            .fn<() => Promise<ConnectorResult>>()
-            .mockResolvedValue(
-              result('google_calendar', { today: [], fetch_errors: ['Sam/primary: invalid_grant'] }),
-            ),
+          fetch: jest.fn<() => Promise<ConnectorResult>>().mockResolvedValue(
+            result('google_calendar', {
+              today: [],
+              fetch_errors: ['Sam/primary: invalid_grant'],
+            }),
+          ),
         },
       ],
       initErrors: [],

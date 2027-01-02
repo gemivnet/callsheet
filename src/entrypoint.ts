@@ -7,6 +7,7 @@
  * - headed_docker:   starts the cron scheduler + Express web server
  */
 import 'dotenv/config';
+import { installProcessGuards } from './process-guards.js';
 import { startScheduler } from './scheduler.js';
 
 const mode = (process.env.MODE ?? 'headless_local').toLowerCase();
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
 
     case 'headless_docker':
       console.log('[entrypoint] Starting headless Docker mode...');
+      installProcessGuards();
       startScheduler(cronSchedule, configPath);
       // Keep process alive
       console.log('[entrypoint] Scheduler running. Waiting for cron triggers...');
@@ -31,6 +33,7 @@ async function main(): Promise<void> {
 
     case 'headed_docker': {
       console.log('[entrypoint] Starting headed Docker mode...');
+      installProcessGuards();
       startScheduler(cronSchedule, configPath);
 
       const { startServer } = await import('./server.js');

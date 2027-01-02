@@ -11,6 +11,9 @@ let activeTask: ScheduledTask | null = null;
 let activeConfigPath = 'config.yaml';
 let watchdog: ReturnType<typeof setInterval> | null = null;
 
+/** The scheduled time last caught up on, so one that leaves no record is not repeated. */
+let lastCaughtUp: number | null = null;
+
 /**
  * How long after a scheduled time a brief is still worth producing late.
  *
@@ -208,6 +211,10 @@ export async function catchUpIfDue(
   // at every check, printing again every fifteen minutes.
   const ranAt = Date.parse(status.lastScheduled?.startedAt ?? '');
   if (ranAt >= occurrence.getTime()) return false;
+  // A run that could not even be recorded (a full or read-only disk) looks
+  // missed forever. Every repeat costs a whole brief, so one try is enough.
+  if (lastCaughtUp === occurrence.getTime()) return false;
+  lastCaughtUp = occurrence.getTime();
 
   console.log(
     `[scheduler] No brief yet for the run scheduled at ${occurrence.toISOString()} — catching up.`,
@@ -292,6 +299,7 @@ export function stopScheduler(): void {
   if (watchdog) clearInterval(watchdog);
   watchdog = null;
   activeTask = null;
+  lastCaughtUp = null;
 }
 
 /** The config path the running scheduler was started with. */

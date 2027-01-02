@@ -155,12 +155,23 @@ export function formatUnknownError(err: unknown): string {
 }
 
 export function loadConfig(configPath: string): CallsheetConfig {
-  let config: CallsheetConfig;
+  let text: string;
   try {
-    config = yaml.load(readFileSync(configPath, 'utf-8')) as CallsheetConfig;
+    text = readFileSync(configPath, 'utf-8');
   } catch {
     throw new Error(
       `Config not found: ${configPath}. Copy config.example.yaml to config.yaml and edit it.`,
+    );
+  }
+  let config: CallsheetConfig;
+  try {
+    config = yaml.load(text) as CallsheetConfig;
+  } catch (e) {
+    // Called "not found", a stray quote in a file that plainly exists sent
+    // people looking in the wrong place.
+    throw new Error(
+      `Config is not valid YAML: ${configPath}: ${e instanceof Error ? e.message : String(e)}`,
+      { cause: e },
     );
   }
 
@@ -422,7 +433,7 @@ export interface MemoryInsight {
   until: string;
 }
 
-interface DailyMemory {
+export interface DailyMemory {
   date: string;
   /** Plain strings are from before facts carried an expiry. */
   insights: (string | MemoryInsight)[];
@@ -1528,8 +1539,38 @@ export async function runPipeline(
   config: CallsheetConfig,
   options: PipelineOptions = {},
 ): Promise<PipelineResult> {
-  const trigger: RunTrigger = options.trigger ?? (options.preview ? 'dashboard' : 'manual');
   const startedAt = new Date().toISOString();
+  try {
+    return await producePipelineRun(config, options, startedAt);
+  } catch (e) {
+    const trigger: RunTrigger = options.trigger ?? (options.preview ? 'dashboard' : 'manual');
+    const outputDir = config.output_dir ?? 'output';
+    // A run that failed while saving or rendering left no record and no alert.
+    // The scheduler took it for a run that never happened and paid for another
+    // one every fifteen minutes.
+    if (readStatus(outputDir).last?.startedAt !== startedAt) {
+      recordRun(outputDir, {
+        date: todayYmd(),
+        trigger,
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        generated: false,
+        print: 'skipped',
+        error: formatUnknownError(e).slice(0, 300),
+      });
+      if (isScheduledTrigger(trigger)) await notifyFailure(config, e);
+    }
+    throw e;
+  }
+}
+
+/** The body of runPipeline, which records whatever this throws. */
+async function producePipelineRun(
+  config: CallsheetConfig,
+  options: PipelineOptions,
+  startedAt: string,
+): Promise<PipelineResult> {
+  const trigger: RunTrigger = options.trigger ?? (options.preview ? 'dashboard' : 'manual');
   const runDate = todayYmd();
   const outputDir = config.output_dir ?? 'output';
 
@@ -1613,6 +1654,9 @@ export async function runPipeline(
     // still produce an error brief rather than crashing the whole pipeline.
     console.error(`  Pipeline caught brief error: ${e}`);
     brief = buildErrorBrief(e, connectorIssues, runtimeErrors.drain());
+    // generateBrief alerts on a failed model call only. What it throws itself
+    // (no API key, an unwritable directory) printed an error page in silence.
+    await notifyFailure(config, e);
   }
 
   const jsonPath = saveBrief(brief, outputDir);
