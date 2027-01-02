@@ -826,16 +826,34 @@ describe('aviation-weather connector', () => {
     it('trims a long AFD payload', async () => {
       const longAfd = 'A'.repeat(5000);
       mockFetch({ '/fcstdisc': longAfd });
-      const conn = create({ enabled: true, stations: ['KJFK'] });
+      const conn = create({ enabled: true, stations: ['KJFK'], wfo: 'KOKX' });
       const result = await conn.fetch();
       const afd = result.data.afd as string;
       expect(afd.length).toBeLessThanOrEqual(2600);
       expect(afd).toContain('[truncated]');
     });
 
+    it('asks the forecast office that serves the station, not the station', async () => {
+      mockFetch({
+        '/stationinfo': [{ icaoId: 'KXYZ', lat: 40.5, lon: -90.25, elev: 200 }],
+        'api.weather.gov/points/40.5,-90.25': { properties: { cwa: 'ABC' } },
+        '/fcstdisc?cwa=KABC': 'Office text.',
+      });
+      const result = await create({ enabled: true, stations: ['0X0', 'KXYZ'] }).fetch();
+      expect(result.data.afd).toBe('Office text.');
+      expect(result.data.unavailable).toBeUndefined();
+    });
+
+    it('reports an empty discussion as unavailable', async () => {
+      mockFetch({});
+      const result = await create({ enabled: true, stations: ['KXYZ'], wfo: 'KABC' }).fetch();
+      expect(result.data.afd).toBeUndefined();
+      expect(result.data.unavailable).toEqual(['AFD: nothing issued for KABC']);
+    });
+
     it('keeps a short AFD payload unchanged', async () => {
       mockFetch({ '/fcstdisc': 'Short AFD text.' });
-      const conn = create({ enabled: true, stations: ['KJFK'] });
+      const conn = create({ enabled: true, stations: ['KJFK'], wfo: 'KOKX' });
       const result = await conn.fetch();
       expect(result.data.afd).toBe('Short AFD text.');
     });

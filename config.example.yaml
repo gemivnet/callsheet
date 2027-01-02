@@ -169,8 +169,9 @@ connectors:
     # serves them — for fields whose events never spell out the identifier.
     # airport_aliases:
     #   - { match: "Northfield Aviation", station: K123 }
-    # Optional — first ICAO station is used as the AFD source by default.
-    # wfo: KDEN                  # Pin a different WFO for the Area Forecast Discussion
+    # Optional — the forecast office serving your first ICAO station is looked up
+    # by default. An office id, not an airport.
+    # wfo: KBOU                  # Pin a different WFO for the Area Forecast Discussion
     # pirep_radius_nm: 100       # PIREP search radius around stations[0]
     # pirep_age_hours: 2         # How recent PIREPs must be
 

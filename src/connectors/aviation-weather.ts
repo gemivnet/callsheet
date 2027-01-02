@@ -343,7 +343,11 @@ async function safeFetchJson<T>(
   try {
     const body = await retry(
       async () => {
-        const r = await fetch(url, { signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS) });
+        const r = await fetch(url, {
+          // api.weather.gov refuses requests without a User-Agent.
+          headers: { 'User-Agent': 'callsheet-brief/1.0' },
+          signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS),
+        });
         if (!r.ok) {
           throw new HttpError(r.status, `${label} returned ${r.status}`, url);
         }
@@ -398,6 +402,30 @@ async function safeFetchText(
     failures?.push(`${label}: ${msg}`);
     return null;
   }
+}
+
+/**
+ * The ICAO-style id of the forecast office responsible for the household's
+ * first US station, or null when there is none to ask about. Skipped rather
+ * than guessed: a hardcoded default once quoted a region nobody lived in.
+ */
+async function forecastOffice(
+  info: Record<string, unknown>[],
+  stations: string[],
+  failures: string[],
+): Promise<string | null> {
+  const positioned = stations
+    .filter((s) => /^K[A-Z]{3}$/.test(s))
+    .flatMap((s) => info.filter((i) => i.icaoId === s))
+    .find((i) => typeof i.lat === 'number' && typeof i.lon === 'number');
+  if (!positioned) return null;
+  const point = await safeFetchJson<{ properties?: { cwa?: string } }>(
+    `https://api.weather.gov/points/${positioned.lat as number},${positioned.lon as number}`,
+    'AFD office lookup',
+    failures,
+  );
+  const cwa = point?.properties?.cwa;
+  return cwa ? `K${cwa}` : null;
 }
 
 /**
@@ -530,18 +558,34 @@ export function create(config: ConnectorConfig): Connector {
       const stationStr = stations.join(',');
       const pirepRadius = (config.pirep_radius_nm as number | undefined) ?? DEFAULT_PIREP_RADIUS;
       const pirepAge = (config.pirep_age_hours as number | undefined) ?? DEFAULT_PIREP_AGE_HOURS;
-      // Allow the user to pin a specific WFO for the AFD; otherwise use the
-      // first ICAO-shaped station, since most WFO IDs map cleanly from a
-      // nearby airport. If nothing qualifies the AFD is simply skipped —
-      // better than falling back to a region the household has no connection
-      // to, which is what a hardcoded default did.
-      const afdStation =
-        (config.wfo as string | undefined) ?? stations.find((s) => /^K[A-Z]{3}$/.test(s));
       // Products that could not be fetched this run. Reported in the payload:
       // a failed product used to look exactly like a quiet one (PIREPs read as
       // "0 recent" for weeks while every request was a 400).
       const unavailable: string[] = [];
       const pirepStation = pirepAnchor(stations);
+
+      const stationInfoRequest = safeFetchJson<Record<string, unknown>[]>(
+        `${AWC_API}/stationinfo?ids=${encodeURIComponent(stationStr)}&format=json`,
+        'stationinfo',
+        unavailable,
+      );
+      // A discussion is issued by a forecast office, not by an airport. Asking
+      // for it by airport answers 204 with no text for every field that does not
+      // share its office's identifier, so the office is looked up from the
+      // first US station's position unless the household pinned one.
+      const afdRequest = (async (): Promise<string | null> => {
+        const office =
+          (config.wfo as string | undefined) ??
+          (await forecastOffice((await stationInfoRequest) ?? [], stations, unavailable));
+        if (!office) return null;
+        const text = await safeFetchText(
+          `${AWC_API}/fcstdisc?cwa=${encodeURIComponent(office)}&type=afd`,
+          'AFD',
+          unavailable,
+        );
+        if (text !== null && !text.trim()) unavailable.push(`AFD: nothing issued for ${office}`);
+        return text;
+      })();
 
       // Fire all endpoints in parallel. Each is wrapped in safeFetch* so any
       // single failure degrades that one product without breaking the whole
@@ -567,11 +611,7 @@ export function create(config: ConnectorConfig): Connector {
           'TAF',
           unavailable,
         ),
-        safeFetchJson<Record<string, unknown>[]>(
-          `${AWC_API}/stationinfo?ids=${encodeURIComponent(stationStr)}&format=json`,
-          'stationinfo',
-          unavailable,
-        ),
+        stationInfoRequest,
         safeFetchJson<Record<string, unknown>[]>(
           `${AWC_API}/pirep?id=${encodeURIComponent(pirepStation ?? stations[0])}` +
             `&distance=${pirepRadius}&age=${pirepAge}&format=json`,
@@ -593,13 +633,7 @@ export function create(config: ConnectorConfig): Connector {
           ),
         ),
         safeFetchJson<Record<string, unknown>[]>(`${AWC_API}/cwa?format=json`, 'CWA', unavailable),
-        afdStation
-          ? safeFetchText(
-              `${AWC_API}/fcstdisc?cwa=${encodeURIComponent(afdStation)}&type=afd`,
-              'AFD',
-              unavailable,
-            )
-          : Promise.resolve(null),
+        afdRequest,
       ]);
 
       // METAR is the floor — without it the whole connector is degraded.
