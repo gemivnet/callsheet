@@ -5,22 +5,22 @@ __metadata:
   version: 8
   cacheKey: 10c0
 
-"@actual-app/api@npm:^26.12.0":
-  version: 26.12.0
-  resolution: "@actual-app/api@npm:26.12.0"
+"@actual-app/api@npm:^27.1.0":
+  version: 27.1.0
+  resolution: "@actual-app/api@npm:27.1.0"
   dependencies:
-    "@actual-app/core": "npm:26.12.0"
+    "@actual-app/core": "npm:27.1.0"
     "@actual-app/crdt": "npm:3.1.4"
     better-sqlite3: "npm:^13.0.3"
     compare-versions: "npm:^6.1.1"
     uuid: "npm:^14.0.3"
-  checksum: 10c0/e15522ded1ac084972798bf3c5bef20058e0c024ad5e91ed0efb17e4756909c01176fe5547bacc7b7862a7db4b739f1d009488438adbf1dfa7947ef890b1eeb5
+  checksum: 10c0/552f9c7cf938ceb34c2b5198f3c0adf81d9ecbb1b50aabb266c1309fc886ab0736e1506e6337a4d26c61263bfab8fce8e0b853b3b35253e407a98de10f7708fe
   languageName: node
   linkType: hard
 
-"@actual-app/core@npm:26.12.0":
-  version: 26.12.0
-  resolution: "@actual-app/core@npm:26.12.0"
+"@actual-app/core@npm:27.1.0":
+  version: 27.1.0
+  resolution: "@actual-app/core@npm:27.1.0"
   dependencies:
     "@jlongster/sql.js": "npm:^1.6.7"
     "@rschedule/core": "npm:^1.5.0"
@@ -39,7 +39,7 @@ __metadata:
     mitt: "npm:^3.0.1"
     uuid: "npm:^14.0.3"
     xml2js: "npm:^0.6.2"
-  checksum: 10c0/bc5dde1b719962c2058a3fbf6489dec0189014b064d9ee0e67ac370597f9c2d86df815961afeb5755063868201e9af454c9aa899f5eb7e554c760dc14e94559c
+  checksum: 10c0/3c028dd6832b2dffed76cf9562ef62a9f92ce618cab5f3dbc2d546b534d076c3b0d8bfd79118b2065460e6019436556217954806d084b77cff18915697a7d592
   languageName: node
   linkType: hard
 
@@ -2982,7 +2982,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "callsheet@workspace:."
   dependencies:
-    "@actual-app/api": "npm:^26.12.0"
+    "@actual-app/api": "npm:^27.1.0"
     "@anthropic-ai/sdk": "npm:1.25.0"
     "@changesets/cli": "npm:^3.2.0"
     "@eslint/js": "npm:^10.0.1"
