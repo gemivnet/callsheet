@@ -186,6 +186,7 @@ describe('GET /api/health', () => {
     expect(data.status).toBe('ok');
     expect(data).toHaveProperty('uptime_seconds');
     expect(data).toHaveProperty('started_at');
+    expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(data.last_run).toBeNull();
   });
 
@@ -477,6 +478,20 @@ describe('GET /api/memory', () => {
     const data = json(res) as { memories: Array<{ date: string; insights: string[] }> };
     expect(data.memories).toHaveLength(1);
     expect(data.memories[0].insights).toEqual(['test']);
+  });
+
+  it('returns dated insights as text', async () => {
+    mockExistsSync.mockReturnValue(true);
+    mockReaddirSync.mockReturnValue(['memory_2026-03-27.json']);
+    mockReadFileSync.mockReturnValue(
+      JSON.stringify({
+        date: '2026-03-27',
+        insights: [{ fact: 'Parcel arrives Friday', until: '2026-03-30' }],
+      }),
+    );
+    const res = await request(server, 'GET', '/api/memory');
+    const data = json(res) as { memories: { insights: string[] }[] };
+    expect(data.memories[0].insights).toEqual(['Parcel arrives Friday (until 2026-03-30)']);
   });
 });
 

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, existsSync, writeFileSync, unlinkSync } from
 import type { Server } from 'node:http';
 import * as yaml from 'js-yaml';
 import crypto from 'node:crypto';
-import { loadConfig, runPipeline, DEFAULT_MODEL } from './core.js';
+import { loadConfig, runPipeline, DEFAULT_MODEL, type DailyMemory } from './core.js';
 import { getRegistry } from './connectors/index.js';
 import {
   buildAuthUrl,
@@ -135,6 +135,8 @@ export function createApp(): express.Express {
     res.json({
       status: 'ok',
       mode: process.env.MODE ?? 'headed_docker',
+      // The household's date. The browser's own, in UTC, is tomorrow by evening.
+      today: todayYmd(),
       started_at: startedAt,
       uptime_seconds: Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000),
       generating: isGenerating(),
@@ -478,9 +480,14 @@ export function createApp(): express.Express {
 
       const memories = files.map((f) => {
         try {
-          return JSON.parse(readFileSync(join(memDir, f), 'utf-8')) as {
-            date: string;
-            insights: string[];
+          const mem = JSON.parse(readFileSync(join(memDir, f), 'utf-8')) as DailyMemory;
+          // Insights carry an expiry date since they became objects; the page
+          // shows text, and an object in its place took the whole page down.
+          return {
+            date: mem.date,
+            insights: (mem.insights ?? []).map((i) =>
+              typeof i === 'string' ? i : `${i.fact} (until ${i.until})`,
+            ),
           };
         } catch {
           return { date: f.replace('memory_', '').replace('.json', ''), insights: [] };

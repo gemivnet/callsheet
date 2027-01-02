@@ -7,6 +7,7 @@ import { useFetch } from '../hooks.js';
 interface HealthData {
   status: string;
   mode: string;
+  today: string;
   uptime_seconds: number;
   generating: boolean;
 }
@@ -20,7 +21,7 @@ export function Dashboard({ onNavigate }: Props) {
   const { data: briefsData, refetch } = useFetch<{ briefs: BriefSummary[] }>('/api/briefs');
   const [generating, setGenerating] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = health?.today;
   const todayBrief = briefsData?.briefs?.find((b) => b.date === today);
 
   const handleGenerate = async () => {
@@ -71,12 +72,12 @@ export function Dashboard({ onNavigate }: Props) {
                   <button
                     type="button"
                     className="cs-link ss-link"
-                    onClick={() => onNavigate({ name: 'brief', date: today })}
+                    onClick={() => onNavigate({ name: 'brief', date: todayBrief.date })}
                   >
                     {todayBrief.title}
                   </button>
                 ) : (
-                  <span className="ss-muted">Not generated</span>
+                  <span className="ss-muted">{health ? 'Not generated' : 'Loading...'}</span>
                 ),
               ],
               ['Total Briefs', briefsData?.briefs?.length ?? 0],
