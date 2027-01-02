@@ -1,5 +1,17 @@
 # callsheet
 
+## 1.13.2
+
+### Patch Changes
+
+- ad300f8: Update the Actual Budget client to 27.1, matching current Actual servers.
+- 3157fac: The dashboard's Memory page shows again instead of going blank, and Today's Brief goes by the household's date, so it no longer reads "Not generated" in the evening.
+- fcb92ce: A run that fails while saving or rendering is recorded and sends the failure alert, and the scheduler no longer starts the whole run again every fifteen minutes. A brief that fails before the model is called also sends the alert. Stray errors from the budget library no longer stop the Docker container. A config with a syntax error says so, with the line, instead of "Config not found".
+- e1a834a: The aviation weather connector asks the forecast office that serves your first US station for its discussion, instead of the airport itself, which most airports answer with nothing. An empty discussion is now listed as unavailable rather than left out silently.
+- d726e3f: The market connector's weekly change compares with the close seven days earlier. It used to span four trading days, so a large move on the first day of the week went missing or a small week crossed the threshold. When no symbol can be fetched the connector reports a failure instead of "nothing newsworthy".
+- f5774aa: One account's expired token or outage no longer hides the rest of the household: Gmail, Todoist and Google Calendar return what they could read, name the account they could not, and count it toward the "two mornings running" alert. On busy days every email conversation is checked for who wrote last, where the check used to stop after 40.
+- f5774aa: A budget category with more refunds than purchases is no longer reported as spending, and free time is right on the two days a year the clocks change.
+
 ## 1.13.1
 
 ### Patch Changes
