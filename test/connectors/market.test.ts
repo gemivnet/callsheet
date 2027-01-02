@@ -6,7 +6,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-const { create, validate } = await import('../../src/connectors/market.js');
+const { create, validate, weekAgoClose } = await import('../../src/connectors/market.js');
 const { PASS, FAIL } = await import('../../src/test-icons.js');
 
 describe('market connector', () => {
@@ -30,7 +30,7 @@ describe('market connector', () => {
                     },
                     indicators: {
                       // Current 185.5, 1y high 200 — not near ATH.
-                      quote: [{ close: [200, 190, 180.0, 181.5, 183.0, 184.0, 185.5] }],
+                      quote: [{ close: [200, 180.0, 181.0, 181.5, 183.0, 184.0, 185.5] }],
                     },
                   },
                 ],
@@ -69,7 +69,7 @@ describe('market connector', () => {
       const result = await conn.fetch();
 
       expect(result.source).toBe('market');
-      // 180 -> 185.5 over the last five closes is +3.06%: over the default 3% threshold.
+      // 180 -> 185.5 over the last five sessions is +3.06%: over the default 3% threshold.
       expect(result.priorityHint).toBe('normal');
       expect(result.description).toContain('Possibly newsworthy today: AAPL');
 
@@ -82,18 +82,6 @@ describe('market connector', () => {
       expect(symbols[0].dayChangePct).toBeDefined();
       expect(symbols[0].weekChangePct).toBeDefined();
       expect((symbols[0].news as unknown[]).length).toBe(1);
-    });
-
-    it('should handle API errors per symbol gracefully', async () => {
-      globalThis.fetch = jest.fn((() =>
-        Promise.resolve({ ok: false, status: 500 })) as unknown as typeof fetch);
-
-      const conn = create({ enabled: true, symbols: ['INVALID'] });
-      const result = await conn.fetch();
-
-      const symbols = result.data.symbols as Record<string, unknown>[];
-      expect(symbols[0].error).toBeDefined();
-      expect(symbols[0].symbol).toBe('INVALID');
     });
 
     it('should handle empty symbols list', async () => {
@@ -558,5 +546,63 @@ describe('market newsworthiness', () => {
     expect(result.priorityHint).toBe('low');
     expect(result.description).toContain('leave markets out of the brief');
     expect((result.data.symbols as Record<string, unknown>[])[0].priceAsOf).toBeNull();
+  });
+});
+
+describe('weekAgoClose', () => {
+  const day = 86_400;
+  // Monday 2026-11-02 to Friday 2026-11-13, each bar stamped at the open.
+  const open = Date.UTC(2026, 10, 2, 14, 30) / 1000;
+  const stamps = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11].map((d) => open + d * day);
+  const closes = [1, 2, 3, 4, 100, 102, 103, 104, 105, 106];
+  const fridayClose = open + 11 * day + 6.5 * 3600;
+
+  it('takes the close of the same weekday a week earlier', () => {
+    expect(weekAgoClose(closes, stamps, fridayClose)).toBe(100);
+  });
+
+  it('reaches back past a holiday or a missing close', () => {
+    const gap = closes.map((c, i) => (i === 4 ? null : c));
+    expect(weekAgoClose(gap, stamps, fridayClose)).toBe(4);
+  });
+
+  it('is unknown when the series is younger than a week', () => {
+    expect(weekAgoClose(closes.slice(5), stamps.slice(5), fridayClose)).toBeNull();
+  });
+
+  it('counts five sessions back without timestamps', () => {
+    expect(weekAgoClose(closes, undefined, undefined)).toBe(100);
+  });
+});
+
+describe('market outages', () => {
+  it('fails when no symbol could be fetched, and names the one that could not', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    globalThis.fetch = jest.fn(((url: string) =>
+      Promise.resolve(
+        url.includes('/GOOD')
+          ? {
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  chart: {
+                    result: [
+                      {
+                        meta: { regularMarketPrice: 50 },
+                        indicators: { quote: [{ close: [49, 50] }] },
+                      },
+                    ],
+                  },
+                }),
+            }
+          : { ok: false, status: 404 },
+      )) as unknown as typeof fetch);
+
+    const partial = await create({ enabled: true, symbols: ['GOOD', 'BAD'] }).fetch();
+    expect(partial.data.fetch_errors).toEqual([expect.stringMatching(/^BAD: .*404/)]);
+    expect(partial.description).toContain('Could NOT be fetched: BAD');
+
+    await expect(create({ enabled: true, symbols: ['BAD'] }).fetch()).rejects.toThrow('404');
+    logSpy.mockRestore();
   });
 });

@@ -5,6 +5,31 @@ import { retry, HttpError } from '../retry.js';
 const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart';
 const YAHOO_SEARCH_NEWS = 'https://query1.finance.yahoo.com/v1/finance/search';
 
+/**
+ * The close a week before `asOf` (epoch seconds): the last one dated at least
+ * seven days earlier. Counting bars back is not the same thing. Five closes span
+ * only four sessions of change, and a holiday or an extra pre-market bar shifts
+ * the span again. Half a day of slack absorbs the gap between a bar's opening
+ * stamp and the closing time of the price. Falls back to five sessions when the
+ * series carries no timestamps.
+ */
+export function weekAgoClose(
+  closes: (number | null)[],
+  timestamps: number[] | undefined,
+  asOf: number | undefined,
+): number | null {
+  const sessions = closes.filter((c): c is number => c != null);
+  if (!timestamps?.length || asOf === undefined) {
+    return sessions.length >= 2 ? sessions[Math.max(0, sessions.length - 6)] : null;
+  }
+  const cutoff = asOf - 7 * 86_400 + 43_200;
+  for (let i = Math.min(closes.length, timestamps.length) - 1; i >= 0; i--) {
+    const close = closes[i];
+    if (close != null && timestamps[i] <= cutoff) return close;
+  }
+  return null;
+}
+
 /** Yahoo rate-limits sporadically; retries catch the 429/5xx blips. */
 const MARKET_RETRIES = 3;
 const MARKET_BASE_DELAY_MS = 500;
@@ -144,6 +169,7 @@ export function create(config: ConnectorConfig): Connector {
                 chart: {
                   result: {
                     meta: Record<string, unknown>;
+                    timestamp?: number[];
                     indicators: {
                       quote: { close: (number | null)[] }[];
                     };
@@ -166,12 +192,13 @@ export function create(config: ConnectorConfig): Connector {
             (meta.previousClose as number) ?? (closes.length >= 2 ? closes.at(-2) : null);
 
           const dayChange = current && prevClose ? ((current - prevClose) / prevClose) * 100 : null;
-          // Weekly = last 5 trading days, not the whole 1y window we pull.
-          const weekCloses = closes.slice(-5);
-          const weekChange =
-            weekCloses.length >= 2
-              ? ((weekCloses.at(-1)! - weekCloses[0]) / weekCloses[0]) * 100
-              : null;
+          const asOfSeconds = meta.regularMarketTime as number | undefined;
+          const weekAgo = weekAgoClose(
+            data.indicators.quote[0].close,
+            data.timestamp,
+            typeof asOfSeconds === 'number' ? asOfSeconds : undefined,
+          );
+          const weekChange = current && weekAgo ? ((current - weekAgo) / weekAgo) * 100 : null;
 
           const range = compute52wRange(closes, current ?? null);
           // The same flags as of the previous close. "Near the high" is news
@@ -179,7 +206,6 @@ export function create(config: ConnectorConfig): Connector {
           // the same line in the Executive Brief for a week at a time.
           const before =
             closes.length >= 2 ? compute52wRange(closes.slice(0, -1), closes.at(-2) ?? null) : null;
-          const asOfSeconds = meta.regularMarketTime as number | undefined;
           const asOf =
             typeof asOfSeconds === 'number'
               ? new Intl.DateTimeFormat('en-CA', {
@@ -214,6 +240,12 @@ export function create(config: ConnectorConfig): Connector {
         }
       }
 
+      const failed = results.filter((r) => r.error !== undefined);
+      if (symbols.length && failed.length === symbols.length) {
+        // Returned as data, a total outage read as "nothing crossed the thresholds".
+        throw new Error(`no market data: ${String(failed[0].error)}`);
+      }
+
       const newsworthy = results.filter(
         (r) =>
           r.newlyNear52wHigh === true ||
@@ -230,13 +262,21 @@ export function create(config: ConnectorConfig): Connector {
           (newsworthy.length
             ? `Possibly newsworthy today: ${newsworthy.map((r) => r.symbol as string).join(', ')}. `
             : "Nothing here crosses the household's thresholds today — leave markets out of the brief. ") +
+          (failed.length
+            ? `Could NOT be fetched: ${failed.map((r) => r.symbol as string).join(', ')} — not a sign of no movement. `
+            : '') +
           `Mention a symbol only when its weekly move is at least ${threshold}% either way, or when ` +
           '`newlyNear52wHigh`/`newlyNear52wLow` is true (it reached the level since the previous close). ' +
           'Being near a 52-week high on its own is not news, and a move already reported (same ' +
           '`priceAsOf`, e.g. a Friday move seen again on Monday) is not news either. ' +
           'Headlines only when genuinely significant to a holding — earnings surprises, sector-shaking ' +
           'news. Skip routine analyst notes and clickbait.',
-        data: { symbols: results },
+        data: {
+          symbols: results,
+          ...(failed.length
+            ? { fetch_errors: failed.map((r) => `${r.symbol as string}: ${r.error as string}`) }
+            : {}),
+        },
         priorityHint: newsworthy.length ? 'normal' : 'low',
       };
     },
