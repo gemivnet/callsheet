@@ -178,6 +178,12 @@ async function fetchMessages(
 }
 
 /**
+ * Conversations looked up per account, above what max_messages and the pinned
+ * labels add up to on a busy day. At 40, such a day left part of the mail without `lastFromUs`, and answered conversations read as unanswered.
+ */
+const MAX_THREADS = 120;
+
+/**
  * Who spoke last in each conversation.
  *
  * Without this the brief had no way to know the household had already
@@ -188,9 +194,10 @@ async function fetchMessages(
 async function annotateThreads(
   gmail: ReturnType<typeof google.gmail>,
   emails: BriefEmail[],
-  cap = 40,
+  cap = MAX_THREADS,
 ): Promise<void> {
-  const ids = [...new Set(emails.map((e) => e.threadId).filter((t): t is string => Boolean(t)))];
+  // Trashed mail is already dealt with, whoever wrote last.
+  const ids = [...new Set(emails.flatMap((e) => (e.threadId && !e.trashed ? [e.threadId] : [])))];
   const state = new Map<string, { count: number; lastFromUs: boolean }>();
   for (const id of ids.slice(0, cap)) {
     try {
@@ -305,26 +312,35 @@ export function create(config: ConnectorConfig): Connector {
       const accounts = (config.accounts as GoogleAccount[] | undefined) ?? [];
 
       let results: Record<string, unknown>[];
+      const failed: { person: string; error: string }[] = [];
 
       if (accounts.length > 0) {
         // Multi-account mode
         results = [];
         for (const acct of accounts) {
           const tokenFile = acct.token_file ?? `token_gmail_${acct.name.toLowerCase()}.json`;
-          results.push(
-            await fetchAccount(
-              credsDir,
-              tokenFile,
-              acct.name,
-              query,
-              maxMessages,
-              resolveCredsFile(acct, config),
-              trashMaxAge,
-              pinnedLabels,
-              tz,
-            ),
-          );
+          try {
+            results.push(
+              await fetchAccount(
+                credsDir,
+                tokenFile,
+                acct.name,
+                query,
+                maxMessages,
+                resolveCredsFile(acct, config),
+                trashMaxAge,
+                pinnedLabels,
+                tz,
+              ),
+            );
+          } catch (e) {
+            // One person's expired token must not hide the other's mail.
+            const msg = e instanceof Error ? e.message : String(e);
+            console.log(`  Warning: gmail account ${acct.name}: ${msg}`);
+            failed.push({ person: acct.name, error: `${acct.name}: ${msg}` });
+          }
         }
+        if (!results.length) throw new Error(failed.map((f) => f.error).join('; '));
       } else {
         // Legacy single-account mode
         results = [
@@ -360,6 +376,7 @@ export function create(config: ConnectorConfig): Connector {
           'Trashed emails (trashed: true) indicate the person already handled that item — use as resolution signals, not action items. ' +
           '`sent: true` marks a message the household wrote. `lastFromUs: true` means the household sent the latest message in ' +
           'that conversation — they are waiting on the other side, so NEVER turn it into a reply or follow-up task. ' +
+          'An email without `lastFromUs` was not checked: do not claim it is unanswered. ' +
           'Use `dateLocal`, `timeLabel` and `whenLabel` (household timezone) for when an email arrived; the raw `date` ' +
           'header mixes time zones. One-time codes are redacted as [code]; never print a code, password or full account number. ' +
           (results.some((r) => r.truncated)
@@ -370,12 +387,18 @@ export function create(config: ConnectorConfig): Connector {
                   ', ',
                 )} (more matching emails than max_messages) — older emails in it are missing. `
             : '') +
+          (failed.length
+            ? `Mail could NOT be fetched for ${failed.map((f) => f.person).join(', ')} — say nothing about what they did or did not receive. `
+            : '') +
           'Look for: billing/payment notifications (flag if action needed next day), ' +
           'trial/subscription signups (warn about upcoming charges), ' +
           'shipping confirmations (extract delivery dates), ' +
           'important personal or work emails that need a response, ' +
           'anything time-sensitive. Ignore routine newsletters and notifications.',
-        data: { accounts: results },
+        data: {
+          accounts: results,
+          ...(failed.length ? { fetch_errors: failed.map((f) => f.error) } : {}),
+        },
         priorityHint: 'normal',
       };
     },

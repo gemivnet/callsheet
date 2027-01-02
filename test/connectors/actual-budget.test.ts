@@ -252,6 +252,16 @@ describe('actual-budget connector', () => {
       expect(alerts.filter((a) => a.status === 'over_budget')).toEqual([]);
     });
 
+    it('does not count a month of net refunds as spending', async () => {
+      mockGetBudgetMonth.mockResolvedValue({
+        categoryGroups: [
+          { name: 'Home', categories: [{ name: 'Repairs', budgeted: 5000, spent: 9000 }] },
+        ],
+      });
+      const result = await create(baseConfig).fetch();
+      expect((result.data as { budgetAlerts: unknown[] }).budgetAlerts).toEqual([]);
+    });
+
     it('should generate over_budget alert when spending exceeds the budget', async () => {
       mockGetBudgetMonth.mockResolvedValue({
         categoryGroups: [

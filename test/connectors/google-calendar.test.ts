@@ -955,6 +955,32 @@ describe('calendar connector: events that cross midnight, and calendars that fai
     expect(data.upcoming).toHaveLength(1);
   });
 
+  it('keeps the other accounts when one has no usable token', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    serve([
+      {
+        id: 'dinner',
+        summary: 'Dinner',
+        start: { dateTime: '2026-12-31T18:00:00Z' },
+        end: { dateTime: '2026-12-31T19:00:00Z' },
+      },
+    ]);
+    mockExistsSync.mockImplementation((p: unknown) => !(p as string).includes('sam'));
+    const accounts = [
+      { name: 'Alex', calendar_ids: ['alex'] },
+      { name: 'Sam', calendar_ids: ['sam'] },
+    ];
+    const { data } = await create({ ...config, accounts }).fetch();
+
+    expect((data.today as { summary: string }[]).map((e) => e.summary)).toEqual(['Dinner']);
+    expect(data.fetch_errors).toEqual([expect.stringContaining('Sam: No valid credentials')]);
+    expect(Object.keys(data.free_time_today as object)).toEqual(['Alex']);
+
+    mockExistsSync.mockImplementation((p: unknown) => !(p as string).includes('token_'));
+    await expect(create({ ...config, accounts }).fetch()).rejects.toThrow('No valid credentials');
+    logSpy.mockRestore();
+  });
+
   it('offers no free time for a person whose calendar could not be read', async () => {
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     mockEventsList.mockImplementation((args: unknown) =>

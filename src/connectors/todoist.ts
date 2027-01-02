@@ -411,6 +411,7 @@ export function create(config: ConnectorConfig): Connector {
 
       const fetched: AccountFetch[] = [];
       const missing: { name: string; error: string }[] = [];
+      let rejected = 0;
       for (const acct of accounts) {
         const token = process.env[acct.token_env] ?? '';
         if (!token) {
@@ -418,8 +419,17 @@ export function create(config: ConnectorConfig): Connector {
           missing.push({ name: acct.name, error: `${acct.name}: ${acct.token_env} not set` });
           continue;
         }
-        fetched.push(await fetchAccount(token, acct.name));
+        try {
+          fetched.push(await fetchAccount(token, acct.name));
+        } catch (e) {
+          // One person's revoked token must not hide the other's tasks.
+          const msg = e instanceof Error ? e.message : String(e);
+          console.log(`  Warning: todoist account ${acct.name}: ${msg}`);
+          rejected++;
+          missing.push({ name: acct.name, error: `${acct.name}: ${msg}` });
+        }
       }
+      if (!fetched.length && rejected) throw new Error(missing.map((m) => m.error).join('; '));
 
       const results = buildAccounts(fetched, today, tz, collapseProjects);
       const sum = (key: string) =>

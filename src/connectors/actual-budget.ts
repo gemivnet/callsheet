@@ -273,7 +273,9 @@ export function create(config: ConnectorConfig): Connector {
           for (const group of budgetMonth.categoryGroups ?? []) {
             for (const cat of group.categories ?? []) {
               const budgeted = api.utils.integerToAmount(cat.budgeted ?? 0);
-              const spent = Math.abs(api.utils.integerToAmount(cat.spent ?? 0));
+              // Spending is negative here. A month with more refunds than
+              // purchases is positive, and is not money spent.
+              const spent = Math.max(0, -api.utils.integerToAmount(cat.spent ?? 0));
 
               if (budgeted <= 0) continue; // Skip unbudgeted categories
 

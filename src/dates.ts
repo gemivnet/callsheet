@@ -51,6 +51,18 @@ export function zonedDayStart(ymd: string, tz: string): Date {
   return new Date(instant);
 }
 
+/**
+ * The instant at which the clock in `tz` reads `hour` (fractions allowed) on
+ * the local day `ymd`. Not day start plus hours: that is an hour off on the two
+ * days a year the clocks change.
+ */
+export function zonedHour(ymd: string, hour: number, tz: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d) + hour * 3_600_000;
+  const instant = guess - tzOffsetMs(new Date(guess), tz);
+  return new Date(guess - tzOffsetMs(new Date(instant), tz));
+}
+
 /** Today's date as YYYY-MM-DD in `tz` (defaults to TZ env, then system zone). */
 export function todayYmd(tz?: string, now: Date = new Date()): string {
   const zone = tz ?? process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;

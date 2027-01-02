@@ -352,6 +352,31 @@ describe('todoist connector', () => {
     logSpy.mockRestore();
   });
 
+  it('keeps the other account when one token is rejected, and fails when all are', async () => {
+    process.env.TODOIST_TOKEN_PERSON1 = 'tok';
+    process.env.TODOIST_TOKEN_PERSON2 = 'revoked';
+    mockApi();
+    const working = globalThis.fetch;
+    globalThis.fetch = jest.fn(((url: string | URL, init?: RequestInit) =>
+      JSON.stringify(init?.headers).includes('revoked')
+        ? Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) })
+        : working(url, init)) as unknown as typeof fetch);
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const person1 = { name: 'Person1', token_env: 'TODOIST_TOKEN_PERSON1' };
+    const person2 = { name: 'Person2', token_env: 'TODOIST_TOKEN_PERSON2' };
+
+    const result = await create({ enabled: true, accounts: [person2, person1] }).fetch();
+    expect((result.data.accounts as { person: string }[]).map((a) => a.person)).toEqual([
+      'Person1',
+    ]);
+    expect(result.data.fetch_errors).toEqual([expect.stringMatching(/^Person2: .*401/)]);
+    expect(result.description).toContain('Tasks could NOT be fetched for Person2');
+
+    await expect(create({ enabled: true, accounts: [person2] }).fetch()).rejects.toThrow('401');
+    delete process.env.TODOIST_TOKEN_PERSON2;
+    logSpy.mockRestore();
+  });
+
   it('skips accounts whose token is missing', async () => {
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     globalThis.fetch = jest.fn() as unknown as typeof fetch;

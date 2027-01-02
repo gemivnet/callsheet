@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { google } from 'googleapis';
 import type { Connector, ConnectorConfig, ConnectorResult, Check } from '../types.js';
 import { PASS, FAIL, WARN, INFO } from '../test-icons.js';
-import { todayYmd, shiftYmd, zonedDayStart } from '../dates.js';
+import { todayYmd, shiftYmd, zonedDayStart, zonedHour } from '../dates.js';
 import {
   getCredentials,
   resolveCredsFile,
@@ -554,11 +554,24 @@ export function create(config: ConnectorConfig): Connector {
 
       if (accounts && accounts.length > 0) {
         // Multi-account mode
+        const noAccess: string[] = [];
         for (const acct of accounts) {
           const tokenFile = acct.token_file ?? `token_calendar_${acct.name.toLowerCase()}.json`;
           const calIds = acct.calendar_ids ?? ['primary'];
 
           const credsFile = resolveCredsFile(acct, config);
+          try {
+            getCredentials(credsDir, tokenFile, credsFile);
+          } catch (e) {
+            // One account without a usable token must not cost the household
+            // everyone else's day.
+            const msg = e instanceof Error ? e.message : String(e);
+            console.log(`  Warning: calendar account ${acct.name}: ${msg}`);
+            noAccess.push(msg);
+            fetchErrors.push(`${acct.name}: ${msg}`);
+            unreadToday.add(acct.name);
+            continue;
+          }
           const todayEvents = await fetchAccountEvents(
             credsDir,
             tokenFile,
@@ -596,6 +609,7 @@ export function create(config: ConnectorConfig): Connector {
             fetchErrors.push(...recent.errors.map((m) => `${acct.name}/${m}`));
           }
         }
+        if (noAccess.length === accounts.length) throw new Error(noAccess[0]);
       } else {
         // Legacy single-account mode
         const credsFile = config.credentials_file as string | undefined;
@@ -695,7 +709,6 @@ export function create(config: ConnectorConfig): Connector {
           endTimeLabel: ev.endTimeLabel ?? '',
         }));
       const conflicts = findConflicts(slots);
-      const dayStart = zonedDayStart(today_ymd, tz).getTime();
       const accountNames = (accounts ?? []).map((a) => a.name);
       const everyone = [...new Set([...accountNames, ...householdNames])];
       // Someone without a calendar of their own has events on the others', so
@@ -711,8 +724,8 @@ export function create(config: ConnectorConfig): Connector {
       const freeToday = freeWindows(
         slots.filter((sl) => sl.date === today_ymd),
         roster,
-        dayStart + dayStartHour * 3_600_000,
-        dayStart + dayEndHour * 3_600_000,
+        zonedHour(today_ymd, dayStartHour, tz).getTime(),
+        zonedHour(today_ymd, dayEndHour, tz).getTime(),
         tz,
         45,
         nowMs,

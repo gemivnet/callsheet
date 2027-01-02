@@ -493,3 +493,55 @@ describe('gmail threads, local times and truncation', () => {
     expect(result.description).toContain('lastFromUs: true');
   });
 });
+
+describe('gmail accounts that fail', () => {
+  const accounts = [{ name: 'Alex' }, { name: 'Sam' }];
+  let logSpy: jest.SpiedFunction<typeof console.log>;
+  beforeEach(() => {
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    setupCredsAndToken();
+    setupGmailMocks([{ id: 'm1', subject: 'Hello' }]);
+  });
+  afterEach(() => logSpy.mockRestore());
+
+  it('keeps the mail of the account that worked and names the one that did not', async () => {
+    mockLabelsList.mockRejectedValueOnce(new Error('invalid_grant'));
+    const result = await create({ enabled: true, accounts }).fetch();
+    expect((result.data.accounts as { person: string }[]).map((a) => a.person)).toEqual(['Sam']);
+    expect(result.data.fetch_errors).toEqual(['Alex: invalid_grant']);
+    expect(result.description).toContain('Mail could NOT be fetched for Alex');
+  });
+
+  it('fails when no account could be read', async () => {
+    mockLabelsList.mockRejectedValue(new Error('invalid_grant'));
+    await expect(create({ enabled: true, accounts }).fetch()).rejects.toThrow('invalid_grant');
+  });
+
+  it('looks up every conversation of a busy day, but none from the trash', async () => {
+    const ids = Array.from({ length: 60 }, (_, i) => `m${i}`);
+    mockMessagesList
+      .mockResolvedValueOnce({ data: { messages: ids.map((id) => ({ id })) } })
+      .mockResolvedValueOnce({ data: { messages: [{ id: 'trashed' }] } });
+    mockMessagesGet.mockImplementation(async (o: unknown) => {
+      const { id } = o as { id: string };
+      return {
+        data: {
+          threadId: `t-${id}`,
+          labelIds: id === 'trashed' ? ['TRASH'] : [],
+          payload: { headers: [] },
+        },
+      };
+    });
+    mockThreadsGet.mockResolvedValue({
+      data: { messages: [{ internalDate: '1', labelIds: ['SENT'] }] },
+    });
+    const result = await create({
+      enabled: true,
+      max_messages: 60,
+      accounts: [{ name: 'Alex' }],
+    }).fetch();
+    const [{ emails }] = result.data.accounts as { emails: { lastFromUs?: boolean }[] }[];
+    expect(emails.filter((e) => e.lastFromUs === true)).toHaveLength(60);
+    expect(mockThreadsGet).toHaveBeenCalledTimes(60);
+  });
+});

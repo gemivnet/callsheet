@@ -1,4 +1,11 @@
-import { tzOffsetMs, zonedDayStart, todayYmd, shiftYmd, formatLongDate } from '../src/dates.js';
+import {
+  tzOffsetMs,
+  zonedDayStart,
+  zonedHour,
+  todayYmd,
+  shiftYmd,
+  formatLongDate,
+} from '../src/dates.js';
 
 describe('tzOffsetMs', () => {
   it('returns a negative offset for US zones west of Greenwich', () => {
@@ -103,5 +110,14 @@ describe('formatLongDate', () => {
       if (prev === undefined) delete process.env.TZ;
       else process.env.TZ = prev;
     }
+  });
+});
+
+describe('zonedHour', () => {
+  it('reads the clock on ordinary days and on both days it changes', () => {
+    const tz = 'America/Chicago';
+    expect(zonedHour('2027-01-15', 8, tz).toISOString()).toBe('2027-01-15T14:00:00.000Z');
+    expect(zonedHour('2027-03-14', 8, tz).toISOString()).toBe('2027-03-14T13:00:00.000Z');
+    expect(zonedHour('2027-11-07', 21, tz).toISOString()).toBe('2027-11-08T03:00:00.000Z');
   });
 });
